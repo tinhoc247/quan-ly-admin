@@ -1522,11 +1522,41 @@ function exportMergedListToExcel() {
   XLSX.utils.book_append_sheet(workbook, schoolSheet, "Danh sách trường");
   XLSX.writeFile(workbook, "danh-sach-hoc-sinh-va-truong.xlsx");
 }
+// Nhận diện vị trí các cột theo dòng tiêu đề (hỗ trợ cả mẫu cũ A-D và mẫu mới
+// có thêm cột "Ngày sinh"). Cột Ngày sinh được bỏ qua hoàn toàn.
+function detectStudentColumns(headerRow) {
+  const norm = (v) =>
+    String(v ?? "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/gi, "d")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim();
+  const cols = { id: -1, name: -1, dob: -1, school: -1, klass: -1 };
+  (headerRow || []).forEach((h, idx) => {
+    const t = norm(h);
+    if (!t) return;
+    if (cols.dob < 0 && /^(ngay sinh|ngaysinh|dob|birth)/.test(t)) cols.dob = idx;
+    else if (cols.name < 0 && /^(ho va ten|ho ten|ten hoc sinh|ten)\b/.test(t))
+      cols.name = idx;
+    else if (cols.id < 0 && /^(id|ma so|ma hs|ma hoc sinh|stt)\b/.test(t))
+      cols.id = idx;
+    else if (cols.school < 0 && /^(truong)\b/.test(t)) cols.school = idx;
+    else if (cols.klass < 0 && /^(lop)\b/.test(t)) cols.klass = idx;
+  });
+  if (cols.name >= 0 && cols.school >= 0 && cols.klass >= 0) return cols;
+  // Không có tiêu đề nhận diện được: theo vị trí. 5 cột (E có dữ liệu) = mẫu mới.
+  const hasFifth = (headerRow || []).length >= 5 && norm(headerRow[4]) !== "";
+  return hasFifth
+    ? { id: 0, name: 1, dob: 2, school: 3, klass: 4 }
+    : { id: 0, name: 1, dob: -1, school: 2, klass: 3 };
+}
 function importMergedListFromExcel(file) {
   setLog(
     "classListLog",
     "info",
-    "Đang đọc file danh sách học sinh — bắt buộc theo vị trí cột A-D: A=ID, B=Họ và tên, C=Trường, D=Lớp...",
+    "Đang đọc file danh sách học sinh — nhận diện cột theo tiêu đề (Mã số/ID, Họ tên, Trường, Lớp; cột Ngày sinh nếu có sẽ được bỏ qua)...",
   );
   const reader = new FileReader();
   reader.onload = (e) => {
@@ -1625,7 +1655,10 @@ function importMergedListFromExcel(file) {
       const list = [];
       const errors = [];
       const seen = new Set();
-      workbook.SheetNames.filter((n) => n !== "Danh sách trường").forEach(
+      const NON_STUDENT_SHEETS = ["danh sách trường", "hướng dẫn", "danh mục"];
+      workbook.SheetNames.filter(
+        (n) => !NON_STUDENT_SHEETS.includes(String(n).trim().toLowerCase()),
+      ).forEach(
         (sheetName) => {
           const sheet = workbook.Sheets[sheetName];
           const rows = XLSX.utils.sheet_to_json(sheet, {
@@ -1634,27 +1667,29 @@ function importMergedListFromExcel(file) {
             raw: false,
           });
           const sheetDefault = String(sheetName || "").trim();
+          const COL = detectStudentColumns(rows[0]);
+          const cell = (row, c) => (c >= 0 ? row[c] : "");
           rows.slice(1).forEach((row, i) => {
-            const id = normalizeIdText(row[0]);
-            const name = String(row[1] ?? "").trim();
-            let school = String(row[2] ?? "").trim();
-            let klass = String(row[3] ?? "").trim();
+            const id = normalizeIdText(cell(row, COL.id));
+            const name = String(cell(row, COL.name) ?? "").trim();
+            let school = String(cell(row, COL.school) ?? "").trim();
+            let klass = String(cell(row, COL.klass) ?? "").trim();
             if (!school) school = sheetDefault;
             if (!id && !name && !school && !klass) return;
             if (!name) {
               errors.push(
-                `[${sheetName}] Dòng ${i + 2}: thiếu Họ và tên ở cột B.`,
+                `[${sheetName}] Dòng ${i + 2}: thiếu Họ tên.`,
               );
               return;
             }
             if (!school) {
               errors.push(
-                `[${sheetName}] Dòng ${i + 2}: thiếu Trường ở cột C.`,
+                `[${sheetName}] Dòng ${i + 2}: thiếu Trường.`,
               );
               return;
             }
             if (!klass) {
-              errors.push(`[${sheetName}] Dòng ${i + 2}: thiếu Lớp ở cột D.`);
+              errors.push(`[${sheetName}] Dòng ${i + 2}: thiếu Lớp.`);
               return;
             }
             const key =
@@ -1678,7 +1713,7 @@ function importMergedListFromExcel(file) {
             const idKey = finalId.toLowerCase();
             if (usedIds.has(idKey) && !prevIdByKey.has(key)) {
               errors.push(
-                `[${sheetName}] Dòng ${i + 2}: ID "${finalId}" đang trùng ở danh sách (trong cùng lớp "${klass}", trường "${school}"); hệ thống vẫn giữ nguyên ID ở cột A.`,
+                `[${sheetName}] Dòng ${i + 2}: ID "${finalId}" đang trùng ở danh sách (trong cùng lớp "${klass}", trường "${school}"); hệ thống vẫn giữ nguyên ID như trong file.`,
               );
             }
             usedIds.add(idKey);
@@ -1697,7 +1732,7 @@ function importMergedListFromExcel(file) {
         CLASS_LIST = normalizeClassListIds(list);
         classHasData = true;
         classMsg =
-          `Đã cập nhật danh sách ${list.length} học sinh.\n✅ Đã đọc đúng theo cột A=ID, B=Họ và tên, C=Trường, D=Lớp.\n✅ ID được giữ nguyên và nhúng vào file bài kiểm tra/ôn luyện khi tạo mới.` +
+          `Đã cập nhật danh sách ${list.length} học sinh.\n✅ Đã đọc theo tiêu đề cột: Mã số/ID, Họ tên, Trường, Lớp (cột Ngày sinh nếu có được bỏ qua).\n✅ ID được giữ nguyên và nhúng vào file bài kiểm tra/ôn luyện khi tạo mới.` +
           (schoolMsg ? `\n${schoolMsg}` : "") +
           (errors.length
             ? `\n${errors.length} dòng cảnh báo/lỗi:\n` + errors.join("\n")
