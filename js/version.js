@@ -5,7 +5,8 @@
  * Hiển thị:
  *  - Trang quản lý (heThong): chip "vX.Y" cạnh tên hệ thống, bảng "Phiên bản" cuối thanh menu
  *    (đủ 3 phần), chip trên thanh trên ở điện thoại, và dòng phiên bản trong ô đăng nhập.
- *  - Trang học sinh (onTap / kiemTra): pill cố định góc dưới trái, chữ rõ, có nền, hỗ trợ nền tối.
+ *  - Trang học sinh (onTap / kiemTra): dòng "Phiên bản …  vX.Y" nằm cuối ô thông tin (#attemptCountWrap),
+ *    cùng hiện/ẩn với ô đó; không dùng pill nổi để khỏi đè lên bài làm.
  */
 window.IC3_VERSION = {
   heThong: "1.3",  // Hệ thống: quan-ly-admin.html (+ shell.js, Functions)
@@ -21,14 +22,11 @@ window.IC3_VERSION = {
   if (!ver) return;
 
   var CSS =
-    "#ic3VersionBadge{position:fixed;left:10px;bottom:10px;z-index:30;display:inline-flex;align-items:center;gap:7px;" +
-    "padding:4px 5px 4px 12px;border-radius:999px;font:600 12.5px/1.2 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;" +
-    "color:#1e2433;background:rgba(255,255,255,.95);border:1px solid #c5cddb;box-shadow:0 1px 5px rgba(16,24,40,.16);" +
-    "pointer-events:none;user-select:none}" +
-    "#ic3VersionBadge .ic3v-num{background:#2f6fed;color:#fff;border-radius:999px;padding:2px 9px;font-weight:800;letter-spacing:.2px}" +
-    "html[data-theme=dark] #ic3VersionBadge{background:rgba(30,36,51,.95);color:#e5e9f2;border-color:#56627a}" +
-    "html[data-theme=dark] #ic3VersionBadge .ic3v-num{background:#5b8cff;color:#0f1626}" +
-    "@media print{#ic3VersionBadge{display:none}}" +
+    "#ic3VersionBadge{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px;padding-top:9px;" +
+    "border-top:1px dashed var(--border,#c5cddb);font:600 13px/1.2 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;" +
+    "color:var(--text-mute,#6b7688);user-select:none}" +
+    "#ic3VersionBadge .ic3v-num{background:var(--blue-pale,#eaf1ff);color:var(--blue-dark,#1f4fc4);border-radius:999px;" +
+    "padding:2px 10px;font-weight:800;letter-spacing:.2px}" +
     /* --- trang quản lý --- */
     ".ic3v-chip{display:inline-block;margin-left:8px;padding:2px 9px;border-radius:999px;vertical-align:middle;" +
     "background:rgba(255,255,255,.24);border:1px solid rgba(255,255,255,.55);color:#fff;font:800 12px/1.35 system-ui,sans-serif;" +
@@ -57,21 +55,23 @@ window.IC3_VERSION = {
     (document.head || document.documentElement).appendChild(st);
   }
 
-  /* ---------- Trang học sinh: pill góc dưới trái ---------- */
+  /* ---------- Trang học sinh: dòng phiên bản nằm TRONG ô thông tin (ô "Số lần kiểm tra / Lần làm") ---------- */
   function studentBadge() {
     if (document.getElementById("ic3VersionBadge")) return;
+    var box = document.getElementById("attemptCountWrap");
+    if (!box) return; // không có ô thông tin -> không hiển thị gì, tránh đè lên bài làm
     var el = document.createElement("div");
     el.id = "ic3VersionBadge";
     el.setAttribute("role", "note");
     el.setAttribute("aria-label", "Phiên bản " + (LABEL[page] || page) + " " + ver);
     var a = document.createElement("span");
-    a.textContent = LABEL[page] || page;
+    a.textContent = "Phiên bản " + (LABEL[page] || page).toLowerCase();
     var b = document.createElement("b");
     b.className = "ic3v-num";
     b.textContent = "v" + ver;
     el.appendChild(a);
     el.appendChild(b);
-    document.body.appendChild(el);
+    box.appendChild(el);
   }
 
   /* ---------- Trang quản lý: chip + bảng phiên bản + ô đăng nhập ---------- */
