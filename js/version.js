@@ -5,13 +5,13 @@
  * Hiển thị:
  *  - Trang quản lý (heThong): chip "vX.Y" cạnh tên hệ thống, bảng "Phiên bản" cuối thanh menu
  *    (đủ 3 phần), chip trên thanh trên ở điện thoại, và dòng phiên bản trong ô đăng nhập.
- *  - Trang học sinh (onTap / kiemTra): dòng "Phiên bản …  vX.Y" nằm cuối ô thông tin (#attemptCountWrap),
- *    cùng hiện/ẩn với ô đó; không dùng pill nổi để khỏi đè lên bài làm.
+ *  - Trang thông tin học sinh (#startScreen "Thông tin của bạn", onTap / kiemTra): dòng "Phiên bản …  vX.Y" ở cuối thẻ.
+ *  - Trong bài làm: không hiển thị số phiên bản.
  */
 window.IC3_VERSION = {
   heThong: "1.3",  // Hệ thống: quan-ly-admin.html (+ shell.js, Functions)
-  onTap:   "1.1",  // Ôn tập:   quiz.html / bài ôn luyện học sinh
-  kiemTra: "1.1"   // Kiểm tra: bai-kiem-tra.html / bài kiểm tra học sinh
+  onTap:   "1.2",  // Ôn tập:   quiz.html / bài ôn luyện học sinh
+  kiemTra: "1.2"   // Kiểm tra: bai-kiem-tra.html / bài kiểm tra học sinh
 };
 (function () {
   var LABEL = { heThong: "Hệ thống", onTap: "Ôn tập", kiemTra: "Kiểm tra" };
@@ -25,6 +25,11 @@ window.IC3_VERSION = {
     "#ic3VersionBadge{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px;padding-top:9px;" +
     "border-top:1px dashed var(--border,#c5cddb);font:600 13px/1.2 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;" +
     "color:var(--text-mute,#6b7688);user-select:none}" +
+    "#startScreen .ic3v-start{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:16px;padding-top:12px;" +
+    "border-top:1px dashed var(--border,#c5cddb);font:600 13px/1.2 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;" +
+    "color:var(--text-mute,#6b7688);user-select:none}" +
+    "#startScreen .ic3v-start .ic3v-num{background:var(--blue-pale,#eaf1ff);color:var(--blue-dark,#1f4fc4);border-radius:999px;" +
+    "padding:2px 10px;font-weight:800;letter-spacing:.2px}" +
     "#ic3VersionBadge .ic3v-num{background:var(--blue-pale,#eaf1ff);color:var(--blue-dark,#1f4fc4);border-radius:999px;" +
     "padding:2px 10px;font-weight:800;letter-spacing:.2px}" +
     /* --- trang quản lý --- */
@@ -56,12 +61,11 @@ window.IC3_VERSION = {
   }
 
   /* ---------- Trang học sinh: dòng phiên bản nằm TRONG ô thông tin (ô "Số lần kiểm tra / Lần làm") ---------- */
-  function studentBadge() {
-    if (document.getElementById("ic3VersionBadge")) return;
-    var box = document.getElementById("attemptCountWrap");
-    if (!box) return; // không có ô thông tin -> không hiển thị gì, tránh đè lên bài làm
+  function startScreenBadge() {
+    var sc = document.getElementById("startScreen"); // trang "Thông tin của bạn" (trước khi làm bài)
+    if (!sc || sc.querySelector(".ic3v-start")) return;
     var el = document.createElement("div");
-    el.id = "ic3VersionBadge";
+    el.className = "ic3v-start";
     el.setAttribute("role", "note");
     el.setAttribute("aria-label", "Phiên bản " + (LABEL[page] || page) + " " + ver);
     var a = document.createElement("span");
@@ -71,7 +75,10 @@ window.IC3_VERSION = {
     b.textContent = "v" + ver;
     el.appendChild(a);
     el.appendChild(b);
-    box.appendChild(el);
+    sc.appendChild(el);
+  }
+  function studentBadge() {
+    startScreenBadge(); // chỉ hiện ở trang thông tin, không hiện trong bài làm
   }
 
   /* ---------- Trang quản lý: chip + bảng phiên bản + ô đăng nhập ---------- */
