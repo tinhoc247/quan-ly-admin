@@ -1,9 +1,9 @@
-// Cấu hình Web app Firebase (project quan-ly-hoc-tap-d6281)
+// Cấu hình Web app Firebase (project ic3-admin-github)
 export const firebaseConfig = {
-  apiKey: "AIzaSyAjMnU-C3XRo06W58uedKb78IzM1Yeet7Y",
-  authDomain: "quan-ly-hoc-tap-d6281.firebaseapp.com",
-  projectId: "quan-ly-hoc-tap-d6281",
-  storageBucket: "quan-ly-hoc-tap-d6281.firebasestorage.app",
-  messagingSenderId: "991143937213",
-  appId: "1:991143937213:web:6ff0eeaf94db231505e3d4"
+  apiKey: "AIzaSyDNEs04E2vN6bUDlEvn1At4Dus9Aiy9dO4",
+  authDomain: "ic3-admin-github.firebaseapp.com",
+  projectId: "ic3-admin-github",
+  storageBucket: "ic3-admin-github.firebasestorage.app",
+  messagingSenderId: "524868747638",
+  appId: "1:524868747638:web:2f3fc50c624c45779bfa57"
 };
