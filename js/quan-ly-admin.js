@@ -2684,7 +2684,7 @@ async function generateAndDeploySets(mode, baseFilename, labelPrefix) {
     );
     showNetlifyLink(`${labelPrefix}${setLabel}:`, link);
   }
-  if (CURRENT_ADMIN_USER) logUserTaoBai(CURRENT_ADMIN_USER.ten);
+  if (CURRENT_ADMIN_USER && !CURRENT_ADMIN_USER.noSession) logUserTaoBai(CURRENT_ADMIN_USER.ten);
 }
 function makeUniqueDeploySuffix() {
   const t = Date.now().toString(36);
@@ -5175,7 +5175,8 @@ const TEAMGV_ONLY_CARD_IDS = [
   "cardQuestionEditor",
 ];
 function isTeamGVUser(user) {
-  return !!user && normalizeNameForCompare(user.ten) === TEAMGV_LOGIN_NAME;
+  // Toàn quyền theo vai trò "Quản trị" của tài khoản (không dựa vào tên vì tên do người dùng tự đăng ký)
+  return !!user && user.fullAccess === true;
 }
 function applyRoleVisibility(user) {
   const fullAccess = isTeamGVUser(user);
@@ -5307,7 +5308,7 @@ function claimUserSession(ten) {
     });
 }
 function startSessionHeartbeat(user) {
-  if (isTeamGVUser(user)) return;
+  if (isTeamGVUser(user) || user.noSession) return;
   stopSessionHeartbeat();
   sessionHeartbeatTimer = setInterval(() => {
     fetch(
@@ -5334,7 +5335,7 @@ function stopSessionHeartbeat() {
   }
 }
 function releaseSessionOnUnload() {
-  if (!CURRENT_ADMIN_USER || isTeamGVUser(CURRENT_ADMIN_USER)) return;
+  if (!CURRENT_ADMIN_USER || CURRENT_ADMIN_USER.noSession || isTeamGVUser(CURRENT_ADMIN_USER)) return;
   try {
     fetch(
       USER_DIRECTORY_URL +
@@ -5424,115 +5425,39 @@ function unlockAdminApp(user) {
       startBtn.addEventListener("click", () => clearTimeout(autoCloseTimer));
   }
   renderShellUser(user);
-  logUserAccess(user.ten);
+  if (!user.noSession) logUserAccess(user.ten);
   applyLoggedInUserToEmailList(user);
   renderResultRecipientNotice();
   applyRoleVisibility(user);
   applyDevToolsLock(user);
   startSessionHeartbeat(user);
 }
-async function handleLoginSubmit() {
-  const input = document.getElementById("loginNameInput");
-  const btn = document.getElementById("loginSubmitBtn");
-  const raw = input ? input.value : "";
-  const typed = normalizeNameForCompare(raw);
-  hideLoginError();
-  if (!typed) {
-    showLoginError("Vui lòng nhập tên.");
-    return;
-  }
-  if (btn) {
-    btn.disabled = true;
-    btn.textContent = "⏳ Đang kiểm tra...";
-  }
-  setLoginStatus("⏳ Đang tải danh sách để đối chiếu...");
-  try {
-    const rows = await fetchUserDirectory();
-    setLoginStatus("");
-    const match = rows.find((u) => normalizeNameForCompare(u.ten) === typed);
-    if (match) {
-      if (isTeamGVUser(match)) {
-        unlockAdminApp(match);
-        return;
+// Gọi từ js/fb-login.js sau khi tài khoản Firebase đã được duyệt.
+// Danh sách user cũ chỉ còn dùng để chống đăng nhập cùng lúc + thống kê (tên không có trong đó vẫn vào được).
+async function enterWithAccount(acc) {
+  const user = {
+    ten: acc.ten, team: "", email: acc.email || "", link: acc.link || "",
+    fullAccess: acc.role === "admin", noSession: true, soLanTaoBai: 0,
+  };
+  const busyMsg = '⚠️ Tên "' + acc.ten + '" đang được sử dụng ở một thiết bị/trình duyệt khác. Vui lòng đợi người đó thoát ra rồi thử lại.';
+  const limit = (p) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("Hết thời gian chờ")), 10000))]);
+  if (!user.fullAccess) {
+    try {
+      const rows = await limit(fetchUserDirectory());
+      const match = rows.find((u) => normalizeNameForCompare(u.ten) === normalizeNameForCompare(user.ten));
+      if (match) {
+        const claim = await limit(claimUserSession(match.ten));
+        if (claim.busy) return { error: busyMsg };
+        user.team = match.team || "";
+        user.noSession = false;
       }
-      setLoginStatus("⏳ Đang kiểm tra phiên đăng nhập...");
-      try {
-        const claim = await claimUserSession(match.ten);
-        if (claim.busy) {
-          setLoginStatus("");
-          showLoginError(
-            '⚠️ Tên "' +
-              match.ten +
-              '" đang được sử dụng ở một thiết bị/trình duyệt khác' +
-              (claim.lastActive
-                ? " (hoạt động lúc " + claim.lastActive + ")"
-                : "") +
-              ". Vui lòng đợi người đó thoát ra rồi thử lại, hoặc liên hệ quản trị viên nếu đây là nhầm lẫn.",
-          );
-          if (input) {
-            input.select();
-            input.focus();
-          }
-          return;
-        }
-      } catch (err) {
-        console.error("Lỗi khi kiểm tra phiên đăng nhập:", err);
-        setLoginStatus("");
-        showLoginError(
-          "⚠️ Không kiểm tra được phiên đăng nhập (" +
-            (err.message || err) +
-            '). Kiểm tra kết nối mạng rồi bấm "Vào hệ thống" để thử lại.',
-        );
-        return;
-      }
-      unlockAdminApp(match);
-      return;
-    }
-    userLoginAttemptsLeft--;
-    if (userLoginAttemptsLeft <= 0) {
-      showLoginError(
-        '❌ Không tìm thấy tên "' +
-          raw.trim() +
-          '" trong danh sách. Bạn đã nhập sai quá số lần cho phép — vui lòng bấm "Thoát" và liên hệ quản trị viên để được cấp/kiểm tra lại tên.',
-      );
-      if (input) input.disabled = true;
-      if (btn) {
-        btn.disabled = true;
-        btn.style.display = "none";
-      }
-      return;
-    }
-    showLoginError(
-      '❌ Không tìm thấy tên "' +
-        raw.trim() +
-        '" trong danh sách. Vui lòng kiểm tra lại chính tả và nhập lại (còn ' +
-        userLoginAttemptsLeft +
-        " lần thử).",
-    );
-    if (input) {
-      input.select();
-      input.focus();
-    }
-  } catch (err) {
-    console.error("Lỗi khi kiểm tra tên đăng nhập:", err);
-    showLoginError(
-      "⚠️ Không tải được danh sách để kiểm tra (" +
-        (err.message || err) +
-        '). Kiểm tra kết nối mạng rồi bấm "Vào hệ thống" để thử lại.',
-    );
-  } finally {
-    if (btn && btn.style.display !== "none") {
-      btn.disabled = false;
-      btn.textContent = "✅ Vào hệ thống";
+    } catch (err) {
+      console.warn("Không kiểm tra được phiên đăng nhập:", err);
     }
   }
+  unlockAdminApp(user);
+  return {};
 }
-const loginFormEl = document.getElementById("loginForm");
-if (loginFormEl)
-  loginFormEl.addEventListener("submit", (e) => {
-    e.preventDefault();
-    handleLoginSubmit();
-  });
 const loginExitBtnEl = document.getElementById("loginExitBtn");
 if (loginExitBtnEl)
   loginExitBtnEl.addEventListener("click", () => {
@@ -5620,7 +5545,7 @@ function logoutApp() {
   if (!confirm("Đăng xuất khỏi hệ thống?")) return;
   const user = CURRENT_ADMIN_USER;
   stopSessionHeartbeat();
-  if (user && !isTeamGVUser(user)) {
+  if (user && !user.noSession && !isTeamGVUser(user)) {
     try {
       fetch(
         USER_DIRECTORY_URL +
