@@ -103,7 +103,7 @@ const ADMIN_KEY = "teamgvth";
 // dạng ".../exec" vào đây. Khác với Cloud Functions (mỗi hàm 1 URL riêng), Apps Script chỉ
 // có DUY NHẤT 1 URL — tên action được gửi kèm trong payload để backend tự định tuyến.
 const FUNCTIONS_ORIGIN =
-  "DAN_LINK_EXEC_MOI_VAO_DAY";
+  "https://script.google.com/macros/s/AKfycbyUOZVqey1WdORvJgFH321EIiiXbfOzyoZRF0M_5f5mX2US1XdMiIWrS6zejWfwaJT-/exec";
 async function callAdminApi(action, payload) {
   let res;
   try {
