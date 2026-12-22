@@ -376,6 +376,59 @@ function fitLineWithName(el, buildText, fullName, maxFontPx, minFontPx) {
     if (el.scrollWidth <= el.clientWidth + 1) return;
   }
 }
+// ===== NHẬP TAY LỚP / HỌC SINH KHÔNG CÓ TRONG DANH SÁCH =====
+const MANUAL_VALUE = "__manual__";
+// "25 - Nguyễn Văn A" hoặc "IC3 - 25 - Nguyễn Văn A": tách ở dấu gạch CUỐI cùng.
+function parseIdAndName(raw) {
+  const m = String(raw || "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .match(/^(.*\d.*?)\s*[-–—]\s*([^-–—\d]+)$/);
+  if (!m) return null;
+  return { id: m[1].trim(), name: m[2].trim() };
+}
+// Trả về tên lớp viết hoa (5A, 4/6...), "" nếu không hợp lệ.
+function parseManualClass(raw) {
+  const s = String(raw || "").trim();
+  const slash = s.replace(/\s+/g, "");
+  if (/^\d{1,2}[\/.]\d{1,2}$/.test(slash)) return slash;
+  const c = normalizeClassName(s);
+  return c === "Noname" ? "" : c.toUpperCase();
+}
+function readManualStudent(school, classValue, classText, nameText) {
+  let klass = classValue;
+  if (classValue === MANUAL_VALUE) {
+    klass = parseManualClass(classText);
+    if (!klass) return { error: "Lớp chưa đúng. Ví dụ: 5A, 12A1 hoặc 4/6." };
+  }
+  const parsed = parseIdAndName(nameText);
+  const name = parsed ? normalizeStudentName(parsed.name) : "Noname";
+  if (name === "Noname")
+    return { error: "Hãy nhập đúng dạng: ID - Họ và tên. Ví dụ: 25 - Nguyễn Văn A" };
+  const rows = CLASS_LIST.filter(
+    (r) => normalizeForMatch(r.school) === normalizeForMatch(school),
+  );
+  // Lớp đã có trong danh sách -> dùng đúng cách viết trong danh sách
+  const sameClass = rows.filter(
+    (r) => normalizeForMatch(r.class) === normalizeForMatch(klass),
+  );
+  if (sameClass.length) klass = String(sameClass[0].class).trim();
+  const sameId = sameClass.find(
+    (r) => normalizeForMatch(r.id) === normalizeForMatch(parsed.id),
+  );
+  if (sameId && normalizeForMatch(sameId.name) !== normalizeForMatch(name))
+    return {
+      error: `Mã số ${parsed.id} đã thuộc bạn ${sameId.name} trong lớp này. Vui lòng kiểm tra lại mã số.`,
+    };
+  return {
+    info: {
+      id: sameId ? String(sameId.id).trim() : parsed.id,
+      name: sameId ? String(sameId.name).trim() : name,
+      school: school,
+      class: klass,
+    },
+  };
+}
 function initStartScreen() {
   const schoolSelect = document.getElementById("inpSchool");
   const schoolOtherInput = document.getElementById("inpSchoolOther");
@@ -395,7 +448,35 @@ function initStartScreen() {
     opt.textContent = placeholder;
     sel.appendChild(opt);
   }
+  function addOption(sel, value, text) {
+    const opt = document.createElement("option");
+    opt.value = value;
+    opt.textContent = text;
+    sel.appendChild(opt);
+  }
+  function toggleInput(input, show) {
+    input.style.display = show ? "block" : "none";
+    if (!show) input.value = "";
+  }
+  function showWelcome(info) {
+    errBox.style.display = "none";
+    pendingStudentInfo = info;
+    document.getElementById("welcomeSub").textContent =
+      `Lớp ${info.class} - ${info.school}`;
+    document.getElementById("welcomeModal").style.display = "flex";
+    fitLineWithName(
+      document.getElementById("welcomeTitle"),
+      (n) => `Chào bạn, ${n}!`,
+      info.name,
+      22,
+      14,
+    );
+  }
   if (hasRoster) {
+    classFreeInput.placeholder = "Nhập lớp, ví dụ: 5A";
+    nameFreeInput.placeholder = "ID - Họ và tên, ví dụ: 25 - Nguyễn Văn A";
+    classFreeInput.style.marginTop = "8px";
+    nameFreeInput.style.marginTop = "8px";
     classFreeInput.style.display = "none";
     nameFreeInput.style.display = "none";
     schoolOtherInput.style.display = "none";
@@ -419,6 +500,8 @@ function initStartScreen() {
     });
     let currentClassRows = [];
     schoolSelect.onchange = () => {
+      toggleInput(classFreeInput, false);
+      toggleInput(nameFreeInput, false);
       resetSelect(classSelect, "-- Chọn lớp --");
       resetSelect(nameSelect, "-- Chọn học sinh --");
       nameSelect.disabled = true;
@@ -441,14 +524,26 @@ function initStartScreen() {
         opt.textContent = name;
         classSelect.appendChild(opt);
       });
+      addOption(classSelect, MANUAL_VALUE, "✏️ Lớp khác (nhập tay)");
       classSelect.disabled = false;
     };
     classSelect.onchange = () => {
+      const manualClass = classSelect.value === MANUAL_VALUE;
+      toggleInput(classFreeInput, manualClass);
+      toggleInput(nameFreeInput, manualClass);
       resetSelect(nameSelect, "-- Chọn học sinh --");
       const school = schoolSelect.value;
       const klass = classSelect.value;
       if (!school || !klass) {
         nameSelect.disabled = true;
+        return;
+      }
+      if (manualClass) {
+        currentClassRows = [];
+        addOption(nameSelect, MANUAL_VALUE, "✏️ Nhập ID - Họ và tên");
+        nameSelect.value = MANUAL_VALUE;
+        nameSelect.disabled = false;
+        classFreeInput.focus();
         return;
       }
       const nSchool = normalizeForMatch(school);
@@ -464,7 +559,13 @@ function initStartScreen() {
         opt.textContent = `${row.id} - ${String(row.name || "").trim()}`;
         nameSelect.appendChild(opt);
       });
+      addOption(nameSelect, MANUAL_VALUE, "✏️ Không có tên trong danh sách");
       nameSelect.disabled = false;
+    };
+    nameSelect.onchange = () => {
+      const manual = nameSelect.value === MANUAL_VALUE;
+      toggleInput(nameFreeInput, manual);
+      if (manual) nameFreeInput.focus();
     };
     startBtn.onclick = () => {
       const school = schoolSelect.value;
@@ -474,6 +575,21 @@ function initStartScreen() {
         errBox.textContent =
           "Vui lòng chọn đầy đủ theo đúng thứ tự: Trường, rồi đến Lớp, rồi đến Họ và tên trước khi bắt đầu.";
         errBox.style.display = "block";
+        return;
+      }
+      if (nameIdx === MANUAL_VALUE) {
+        const manual = readManualStudent(
+          school,
+          klass,
+          classFreeInput.value,
+          nameFreeInput.value,
+        );
+        if (manual.error) {
+          errBox.textContent = manual.error;
+          errBox.style.display = "block";
+          return;
+        }
+        showWelcome(manual.info);
         return;
       }
       const row = currentClassRows[Number(nameIdx)];
@@ -553,9 +669,12 @@ function initStartScreen() {
         return;
       }
       errBox.style.display = "none";
+      const typed = parseIdAndName(name);
       pendingStudentInfo = {
-        id: rosterCheck.matchedId || "",
-        name: rosterCheck.matchedName || normalizeStudentName(name),
+        id: rosterCheck.matchedId || (typed ? typed.id : ""),
+        name:
+          rosterCheck.matchedName ||
+          normalizeStudentName(typed ? typed.name : name),
         school: rosterCheck.matchedSchool || school,
         class: rosterCheck.matchedClass || normalizeClassName(klass),
       };

@@ -10,8 +10,8 @@
  */
 window.IC3_VERSION = {
   heThong: "1.3",  // Hệ thống: quan-ly-admin.html (+ shell.js, Functions)
-  onTap:   "1.2",  // Ôn tập:   quiz.html / bài ôn luyện học sinh
-  kiemTra: "1.2"   // Kiểm tra: bai-kiem-tra.html / bài kiểm tra học sinh
+  onTap:   "1.3",  // Ôn tập:   quiz.html / bài ôn luyện học sinh
+  kiemTra: "1.3"   // Kiểm tra: bai-kiem-tra.html / bài kiểm tra học sinh
 };
 (function () {
   var LABEL = { heThong: "Hệ thống", onTap: "Ôn tập", kiemTra: "Kiểm tra" };
