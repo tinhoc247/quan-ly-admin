@@ -103,7 +103,7 @@ const ADMIN_KEY = "teamgvth";
 // dạng ".../exec" vào đây. Khác với Cloud Functions (mỗi hàm 1 URL riêng), Apps Script chỉ
 // có DUY NHẤT 1 URL — tên action được gửi kèm trong payload để backend tự định tuyến.
 const FUNCTIONS_ORIGIN =
-  "DAN_LINK_EXEC_MOI_VAO_DAY";
+  "https://script.google.com/macros/s/AKfycbxhM987yDEh1AMKrdxgHWgPM4318R2g71olrryb7sry-4TQXBpsnmJFuXQGHXHErA/exec";
 async function callAdminApi(action, payload) {
   let res;
   try {
@@ -621,9 +621,156 @@ function renderHostSelect() {
     hostSelectEl.value = prevValue;
   renderHostStatus();
 }
+// ====== NHIỀU LINK APP (mỗi trường 1 Google Sheet) ======
+// Nguồn: link của tài khoản + ô Link trong sheet user (mỗi dòng "Tên trường | link") + link tự thêm (lưu trên trình duyệt).
+const APP_LINK_RE = /https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec/;
+let SHEET_APP_LINKS = [];
+function parseAppLinks(text) {
+  return String(text || "").split(/[\n;]+/).map((line) => {
+    const m = line.match(APP_LINK_RE);
+    return m && { url: m[0], name: line.replace(m[0], "").replace(/^[\s|:,–-]+|[\s|:,–-]+$/g, "") };
+  }).filter(Boolean);
+}
+function appLinkKey(kind) {
+  const u = CURRENT_ADMIN_USER || {};
+  return "ic3_app_" + kind + ":" + String(u.email || u.ten || "").toLowerCase();
+}
+function readStore(key, fallback) {
+  try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch (e) { return fallback; }
+}
+function writeStore(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch (e) { return false; }
+}
+function appLinks() {
+  const map = new Map();
+  const add = (l, local) => {
+    const old = map.get(l.url);
+    map.set(l.url, { url: l.url, name: l.name || (old && old.name) || "", local: old ? old.local : local });
+  };
+  parseAppLinks(CURRENT_ADMIN_USER && CURRENT_ADMIN_USER.link).forEach((l) => add(l, false));
+  SHEET_APP_LINKS.forEach((l) => add(l, false));
+  readStore(appLinkKey("links"), []).forEach((l) => add(l, true));
+  const names = readStore(appLinkKey("names"), {});
+  return Array.from(map.values()).map((l, i) => ({ ...l, name: names[l.url] || l.name || "Link " + (i + 1) }));
+}
+function activeAppLink() {
+  const list = appLinks();
+  const saved = readStore(appLinkKey("active"), "");
+  return list.find((l) => l.url === saved) || list[0] || null;
+}
+// Đặt / sửa tên trường cho 1 link (để trống = về tên mặc định).
+function setAppLinkName(url, name) {
+  const names = readStore(appLinkKey("names"), {});
+  if (name) names[url] = name;
+  else delete names[url];
+  return writeStore(appLinkKey("names"), names);
+}
+function renderAppLinkNames() {
+  const box = document.getElementById("appLinkNames");
+  if (!box) return;
+  box.innerHTML = "";
+  appLinks().forEach((l) => {
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px";
+    const input = document.createElement("input");
+    input.type = "text";
+    input.value = l.name;
+    input.placeholder = "Tên trường";
+    input.setAttribute("aria-label", "Tên trường của link " + l.url);
+    input.style.cssText = "width:240px;max-width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px";
+    input.addEventListener("change", () => {
+      if (!setAppLinkName(l.url, input.value.trim()))
+        return setLog("appLinkLog", "err", "Trình duyệt không cho lưu tên.");
+      renderAppLinks();
+      setLog("appLinkLog", "ok", "Đã lưu tên trường.");
+    });
+    const url = document.createElement("span");
+    url.className = "hint";
+    url.style.cssText = "margin:0;flex:1;min-width:200px;word-break:break-all";
+    url.textContent = l.url;
+    row.append(input, url);
+    box.append(row);
+  });
+}
+function renderAppLinks() {
+  syncActiveWebAppUrl();
+  const sel = document.getElementById("appLinkSelect");
+  if (sel) {
+    sel.innerHTML = "";
+    appLinks().forEach((l) => sel.add(new Option(l.name, l.url, false, l.url === WEB_APP_URL)));
+    if (!sel.options.length) sel.add(new Option("Chưa có link app", ""));
+    const active = activeAppLink();
+    renderAppLinkNames();
+    document.getElementById("appLinkDelBtn").disabled = !(active && active.local);
+  }
+  renderResultRecipientNotice();
+}
+function saveAppLink() {
+  const name = document.getElementById("appLinkName").value.trim();
+  const url = document.getElementById("appLinkUrl").value.trim();
+  if (!name) return setLog("appLinkLog", "err", "Nhập tên trường.");
+  if ((url.match(APP_LINK_RE) || [])[0] !== url)
+    return setLog("appLinkLog", "err", "Link phải có dạng https://script.google.com/macros/s/.../exec");
+  const mine = readStore(appLinkKey("links"), []).filter((l) => l.url !== url);
+  if (!writeStore(appLinkKey("links"), mine.concat({ name, url })))
+    return setLog("appLinkLog", "err", "Trình duyệt không cho lưu (bộ nhớ đầy hoặc bị chặn).");
+  setAppLinkName(url, name);
+  writeStore(appLinkKey("active"), url);
+  document.getElementById("appLinkName").value = document.getElementById("appLinkUrl").value = "";
+  renderAppLinks();
+  setLog("appLinkLog", "ok", "Đã lưu và chọn: " + name);
+}
+function deleteAppLink() {
+  const active = activeAppLink();
+  if (!active || !active.local || !confirm("Xoá link của " + active.name + " trên máy này?")) return;
+  writeStore(appLinkKey("links"), readStore(appLinkKey("links"), []).filter((l) => l.url !== active.url));
+  renderAppLinks();
+}
+// Hỏi chính app đó: còn hoạt động không, và tài khoản này có quyền gì trên sheet của trường.
+async function checkAppLink() {
+  const active = activeAppLink();
+  if (!active) return;
+  setLog("appLinkLog", "info", "⏳ Đang kiểm tra " + active.name + "...");
+  try {
+    const idToken = window.getFbIdToken ? await window.getFbIdToken() : "";
+    const res = await fetch(active.url, {
+      method: "POST",
+      body: new URLSearchParams({ action: "appWhoAmI", ten: CURRENT_ADMIN_USER.ten, idToken }),
+    });
+    const j = await res.json();
+    if (j.status !== "ok") throw new Error(j.message);
+    const role = { manager: "quản lý", teacher: "giáo viên" }[j.role];
+    setLog("appLinkLog", role ? "ok" : "err", role
+      ? "✅ " + active.name + ": hoạt động (Code.gs " + j.version + "), quyền " + role + "."
+      : "⚠️ " + active.name + ": link chạy nhưng tên bạn chưa có quyền trên sheet này." + (j.error ? " " + j.error : ""));
+  } catch (err) {
+    setLog("appLinkLog", "err", "❌ " + active.name + ": " + err.message);
+  }
+}
+function initAppLinks() {
+  SHEET_APP_LINKS = [];
+  renderAppLinks();
+  const user = CURRENT_ADMIN_USER;
+  fetchUserDirectory().then((rows) => {
+    const me = rows.find((u) => normalizeNameForCompare(u.ten) === normalizeNameForCompare(user.ten));
+    if (CURRENT_ADMIN_USER !== user) return;
+    SHEET_APP_LINKS = parseAppLinks(me && me.link);
+    renderAppLinks();
+  }).catch(() => {});
+}
+document.getElementById("appLinkSelect")?.addEventListener("change", (e) => {
+  writeStore(appLinkKey("active"), e.target.value);
+  setLog("appLinkLog", "info", "Bài tạo tiếp theo sẽ gửi kết quả về link đang chọn.");
+  renderAppLinks();
+});
+document.getElementById("appLinkSaveBtn")?.addEventListener("click", saveAppLink);
+document.getElementById("appLinkDelBtn")?.addEventListener("click", deleteAppLink);
+document.getElementById("appLinkCheckBtn")?.addEventListener("click", checkAppLink);
+
 function syncActiveWebAppUrl() {
   if (CURRENT_ADMIN_USER) {
-    WEB_APP_URL = String(CURRENT_ADMIN_USER.link || "").trim();
+    const active = activeAppLink();
+    WEB_APP_URL = active ? active.url : "";
     return;
   }
   const found =
@@ -2637,7 +2784,19 @@ async function buildStudentHtml(mode, quizForSet, setIndex, setTotal) {
     ),
   );
 }
+// Khoá ô chọn trường khi đang tạo, để mọi bộ đề trong cùng lượt gửi về một sheet.
 async function generateAndDeploySets(mode, baseFilename, labelPrefix) {
+  const sel = document.getElementById("appLinkSelect");
+  if (sel) sel.disabled = true;
+  try {
+    syncActiveWebAppUrl();
+    const school = activeAppLink();
+    await runDeploySets(mode, baseFilename, school ? "[" + school.name + "] " + labelPrefix : labelPrefix);
+  } finally {
+    if (sel) sel.disabled = false;
+  }
+}
+async function runDeploySets(mode, baseFilename, labelPrefix) {
   syncActiveWebAppUrl();
   if (!CURRENT_ADMIN_USER || !String(WEB_APP_URL || "").trim()) {
     setLog(
@@ -2649,9 +2808,9 @@ async function generateAndDeploySets(mode, baseFilename, labelPrefix) {
   }
   const activeEmail =
     EMAIL_LIST.find((e) => e.id === ACTIVE_EMAIL_ID) || EMAIL_LIST[0];
-  const recipientLabel = activeEmail
-    ? activeEmail.label || activeEmail.id
-    : "Mặc định";
+  const recipientLabel =
+    (activeAppLink() || {}).name ||
+    (activeEmail ? activeEmail.label || activeEmail.id : "Mặc định");
   setLog("downloadLog", "info", `📧 Kết quả sẽ gửi đến ${recipientLabel}.`);
   const allSets = pickQuestionSets();
   const fullTotal = allSets.length;
@@ -5067,13 +5226,14 @@ function renderResultRecipientNotice() {
   if (!el) return;
   const active =
     EMAIL_LIST.find((e) => e.id === ACTIVE_EMAIL_ID) || EMAIL_LIST[0];
-  const label = active ? active.label || active.id : "Chưa có";
+  const school = CURRENT_ADMIN_USER && activeAppLink();
+  const label = school ? school.name : active ? active.label || active.id : "Chưa có";
   el.style.display = "flex";
-  if (CURRENT_ADMIN_USER && !String(CURRENT_ADMIN_USER.link || "").trim())
+  if (CURRENT_ADMIN_USER && !school)
     el.innerHTML =
       "⚠️ Tài khoản <b>" +
       escapeHtml(CURRENT_ADMIN_USER.ten) +
-      "</b> chưa có link nhận kết quả — chưa thể tạo bộ đề. Liên hệ quản trị viên.";
+      "</b> chưa có link nhận kết quả — chưa thể tạo bộ đề. Thêm link ở mục Link app theo trường.";
   else
     el.innerHTML = "📧 Kết quả sẽ gửi đến <b>" + escapeHtml(label) + "</b>";
 }
@@ -5427,7 +5587,7 @@ function unlockAdminApp(user) {
   renderShellUser(user);
   if (!user.noSession) logUserAccess(user.ten);
   applyLoggedInUserToEmailList(user);
-  renderResultRecipientNotice();
+  initAppLinks();
   applyRoleVisibility(user);
   applyDevToolsLock(user);
   startSessionHeartbeat(user);
@@ -5533,7 +5693,7 @@ function renderLoginInfo(user) {
         ? '<span class="badge badge-on">👑 Admin · Toàn quyền</span>'
         : '<span class="badge badge-on">Người dùng</span>',
     ],
-    ["Link nhận kết quả", linkHtml],
+    ["Link chính của tài khoản", linkHtml],
     ["Đăng nhập lúc", escapeHtml(formatGreetingTime(new Date()))],
     ["Mã phiên", "<code>" + escapeHtml(APP_SESSION_ID.slice(0, 8)) + "</code>"],
   ];

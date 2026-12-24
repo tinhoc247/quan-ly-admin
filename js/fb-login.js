@@ -109,6 +109,8 @@ function run(mode) {
   });
 }
 
+window.getFbIdToken = async () => (fb && fb.auth.currentUser ? fb.auth.currentUser.getIdToken() : "");
+
 if ($("fbForm")) {
   view("login");
   $("fbForm").addEventListener("submit", (ev) => ev.preventDefault());
