@@ -648,6 +648,7 @@ function appLinks() {
     map.set(l.url, { url: l.url, name: l.name || (old && old.name) || "", local: old ? old.local : local });
   };
   parseAppLinks(CURRENT_ADMIN_USER && CURRENT_ADMIN_USER.link).forEach((l) => add(l, false));
+  ((CURRENT_ADMIN_USER && CURRENT_ADMIN_USER.links) || []).forEach((l) => add({ url: l.link, name: l.name }, false));
   SHEET_APP_LINKS.forEach((l) => add(l, false));
   readStore(appLinkKey("links"), []).forEach((l) => add(l, true));
   const names = readStore(appLinkKey("names"), {});
@@ -2726,8 +2727,11 @@ async function fetchTemplateSource(mode) {
     cssRes.text(),
     jsRes.text(),
   ]);
-  const linkTag = `<link rel="stylesheet" href="${files.css}">`;
-  const scriptTag = `<script src="${files.js}"></script>`;
+  // Thẻ trong file HTML có thể kèm ?v=... (chống cache) -> vẫn phải nhận ra
+  const findTag = (before, path, after) =>
+    (html.match(new RegExp(before + path.replace(/[.]/g, "\\.") + '(\\?[^"]*)?' + after)) || [""])[0];
+  const linkTag = findTag('<link rel="stylesheet" href="', files.css, '">') || `<link rel="stylesheet" href="${files.css}">`;
+  const scriptTag = findTag('<script src="', files.js, '"></script>') || `<script src="${files.js}"></script>`;
   if (html.indexOf(linkTag) === -1)
     throw new Error(
       `Không tìm thấy thẻ <link rel="stylesheet" href="${files.css}"> trong ${files.html} — kiểm tra lại đường dẫn CSS trong file này.`,
@@ -5596,7 +5600,7 @@ function unlockAdminApp(user) {
 // Danh sách user cũ chỉ còn dùng để chống đăng nhập cùng lúc + thống kê (tên không có trong đó vẫn vào được).
 async function enterWithAccount(acc) {
   const user = {
-    ten: acc.ten, team: "", email: acc.email || "", link: acc.link || "",
+    ten: acc.ten, team: "", email: acc.email || "", link: acc.link || "", links: acc.links || [],
     fullAccess: acc.role === "admin", noSession: true, soLanTaoBai: 0,
   };
   const busyMsg = '⚠️ Tên "' + acc.ten + '" đang được sử dụng ở một thiết bị/trình duyệt khác. Vui lòng đợi người đó thoát ra rồi thử lại.';

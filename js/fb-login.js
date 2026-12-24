@@ -63,7 +63,7 @@ async function enter(cred, u) {
   if (u.role !== "admin" && !isLink(link))
     return backToLogin("Trang này dành cho quản lý: tài khoản của bạn chưa có link app. Nhờ quản trị bấm 🔗 Link app ở trang Quản trị.");
   say("⏳ Đang vào hệ thống...", true);
-  const res = await window.enterWithAccount({ ten, link, role: u.role, email: cred.user.email });
+  const res = await window.enterWithAccount({ ten, link, links: u.links || [], role: u.role, email: cred.user.email });
   if (res && res.error) return backToLogin(res.error);
 }
 
