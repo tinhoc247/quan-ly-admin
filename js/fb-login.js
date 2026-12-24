@@ -5,14 +5,44 @@ const STATE = { pending: "Tài khoản đang chờ quản trị duyệt.", rejec
 const isLink = (l) => /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(l || "");
 const strong = (p) => p.length >= 8 && /[a-z]/.test(p) && /[A-Z]/.test(p) && /\d/.test(p) && /[^A-Za-z0-9]/.test(p);
 
-let fb = null, profileCred = null, unwatch = null, busy = false;
+let fb = null, profileCred = null, unwatch = null, busy = false, screen = "login";
+
+// Ẩn/hiện mật khẩu; đổi màn hình thì tự ẩn lại.
+function showPass(on) {
+  const eye = $("fbEye"), label = on ? "Ẩn mật khẩu" : "Hiện mật khẩu";
+  $("fbPass").type = on ? "text" : "password";
+  eye.setAttribute("aria-pressed", String(on));
+  eye.setAttribute("aria-label", label);
+  eye.title = label;
+}
 
 function view(v) {
-  const ids = v === "login" ? ["fbEmail", "fbPass", "fbLogin", "fbRegister", "fbGoogle", "fbForgot"]
-    : v === "profile" ? ["fbName", "fbLink", "fbRegister", "fbBack"] : ["fbBack"];
-  ["fbName", "fbLink", "fbEmail", "fbPass", "fbLogin", "fbRegister", "fbGoogle", "fbForgot", "fbBack"].forEach((id) => {
-    $(id).style.display = ids.includes(id) ? "" : "none";
+  const show = {
+    login: ["fbEmail", "fbPass", "fbForgot", "fbLogin", "fbOr", "fbGoogle", "fbRegister"],
+    register: ["fbEmail", "fbPass", "fbRegister", "fbBack"],
+    profile: ["fbName", "fbLink", "fbRegister", "fbBack"],
+    pending: ["fbBack"],
+  }[v];
+  ["fbName", "fbLink", "fbEmail", "fbPass", "fbForgot", "fbLogin", "fbOr", "fbGoogle", "fbRegister", "fbBack"].forEach((id) => {
+    $(id).style.display = show.includes(id) ? "" : "none";
   });
+  screen = v;
+  $("fbPassWrap").style.display = show.includes("fbPass") ? "" : "none";
+  showPass(false);
+  const [title, hint] = {
+    login: ["🔐 Đăng nhập quản trị", "Đã có tài khoản? Chỉ cần <b>đăng nhập</b>, không đăng ký lại."],
+    register: ["📝 Đăng ký mới", "Chỉ dành cho người <b>chưa từng có</b> tài khoản. Mật khẩu từ 8 ký tự, có chữ hoa, chữ thường, số và ký tự đặc biệt."],
+    profile: ["📝 Hoàn tất đăng ký", "Đã có tài khoản rồi? Bấm <b>Quay lại</b> và đăng nhập đúng email đã được duyệt."],
+    pending: ["⏳ Tài khoản", ""],
+  }[v];
+  const h = document.querySelector(".login-head h2");
+  if (h) h.textContent = title;
+  $("fbHint").innerHTML = hint;
+  $("fbHint").style.display = hint ? "" : "none";
+  $("fbPass").autocomplete = v === "register" ? "new-password" : "current-password";
+  const reg = $("fbRegister");
+  reg.className = v === "login" ? "login-link" : "btn btn-primary";
+  reg.innerHTML = v === "login" ? "Chưa có tài khoản? <b>Đăng ký mới</b>" : v === "register" ? "Tạo tài khoản mới" : "Gửi đăng ký";
 }
 function stopWatch() { if (unwatch) { unwatch(); unwatch = null; } }
 
@@ -61,11 +91,11 @@ function profile(cred, msg) {
 async function after(cred) {
   if (!cred.user.emailVerified) {
     try { await fb.A.sendEmailVerification(cred.user); } catch (e) {}
-    return profile(cred, "Đã gửi email xác minh tới " + cred.user.email + ". Bấm link trong thư (xem cả Spam), nhập họ tên rồi bấm Đăng ký.");
+    return profile(cred, "Đã gửi email xác minh tới " + cred.user.email + ". Bấm link trong thư (xem cả Spam), nhập họ tên rồi bấm Gửi đăng ký.");
   }
   const ref = fb.F.doc(fb.db, "users", cred.user.uid);
   const snap = await fb.F.getDoc(ref);
-  if (!snap.exists()) return profile(cred, "Nhập họ tên, link app rồi bấm Đăng ký.");
+  if (!snap.exists()) return profile(cred, "Nhập họ tên, link app rồi bấm Gửi đăng ký.");
   const u = snap.data();
   if (u.status !== "approved") return pending(cred, ref, u.status);
   await enter(cred, u);
@@ -77,7 +107,7 @@ async function finish() {
   if (link && !isLink(link)) return say("Link app phải có dạng https://script.google.com/macros/s/.../exec");
   say("⏳ Đang đăng ký...", true);
   await cred.user.reload();
-  if (!cred.user.emailVerified) return say("Email chưa được xác minh. Bấm link trong thư đã gửi rồi bấm Đăng ký lại.");
+  if (!cred.user.emailVerified) return say("Email chưa được xác minh. Bấm link trong thư đã gửi rồi bấm Gửi đăng ký lại.");
   await cred.user.getIdToken(true);
   const ref = fb.F.doc(fb.db, "users", cred.user.uid);
   await fb.F.setDoc(ref, { email: cred.user.email, ten, link, role: "user", status: "pending", createdAt: fb.F.serverTimestamp() });
@@ -113,15 +143,22 @@ window.getFbIdToken = async () => (fb && fb.auth.currentUser ? fb.auth.currentUs
 
 if ($("fbForm")) {
   view("login");
+  $("fbEye").addEventListener("click", () => showPass($("fbPass").type === "password"));
   $("fbForm").addEventListener("submit", (ev) => ev.preventDefault());
   say("⏳ Đang tải hệ thống đăng nhập...", true);
   try {
     fb = await import("./fb.js");
     if (!fb.ready) throw new Error("Chưa cấu hình Firebase");
     say("");
-    $("fbForm").addEventListener("submit", () => (profileCred ? guard(finish) : run("login")));
+    $("fbForm").addEventListener("submit", () => (profileCred ? guard(finish) : run(screen === "register" ? "register" : "login")));
     $("fbGoogle").addEventListener("click", () => run("google"));
-    $("fbRegister").addEventListener("click", () => (profileCred ? guard(finish) : run("register")));
+    $("fbRegister").addEventListener("click", () => {
+      if (profileCred) return guard(finish);
+      if (screen === "register") return run("register");
+      say("");
+      $("fbPass").value = "";
+      view("register");
+    });
     $("fbBack").addEventListener("click", () => backToLogin(""));
     $("fbForgot").addEventListener("click", () => guard(async () => {
       await fb.A.sendPasswordResetEmail(fb.auth, $("fbEmail").value.trim());

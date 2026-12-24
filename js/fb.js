@@ -12,8 +12,8 @@ if (ready) {
 }
 export function errText(e) {
   const c = (e && e.code) || "";
-  if (/invalid-credential|wrong-password|user-not-found/.test(c)) return "Email hoặc mật khẩu không đúng.";
-  if (/email-already/.test(c)) return "Email này đã đăng ký, hãy bấm Đăng nhập.";
+  if (/invalid-credential|wrong-password|user-not-found/.test(c)) return "Email hoặc mật khẩu không đúng. Nếu trước đây bạn dùng Google, hãy bấm Đăng nhập bằng Google.";
+  if (/email-already/.test(c)) return "Email này đã có tài khoản. Bấm Quay lại đăng nhập.";
   if (/weak-password/.test(c)) return "Mật khẩu quá yếu, hãy dùng mật khẩu mạnh hơn.";
   if (/invalid-email/.test(c)) return "Email không hợp lệ.";
   if (/popup-blocked/.test(c)) return "Trình duyệt chặn cửa sổ đăng nhập, hãy cho phép popup rồi thử lại.";
