@@ -30,10 +30,10 @@ function view(v) {
   $("fbPassWrap").style.display = show.includes("fbPass") ? "" : "none";
   showPass(false);
   const [title, hint] = {
-    login: ["🔐 Đăng nhập quản trị", "Đã có tài khoản? Chỉ cần <b>đăng nhập</b>, không đăng ký lại."],
-    register: ["📝 Đăng ký mới", "Chỉ dành cho người <b>chưa từng có</b> tài khoản. Mật khẩu từ 8 ký tự, có chữ hoa, chữ thường, số và ký tự đặc biệt."],
-    profile: ["📝 Hoàn tất đăng ký", "Đã có tài khoản rồi? Bấm <b>Quay lại</b> và đăng nhập đúng email đã được duyệt."],
-    pending: ["⏳ Tài khoản", ""],
+    login: ["Đăng nhập", ""],
+    register: ["Đăng ký", "Chỉ dành cho người <b>chưa từng có</b> tài khoản. Mật khẩu từ 8 ký tự, có chữ hoa, chữ thường, số và ký tự đặc biệt."],
+    profile: ["Hoàn tất đăng ký", "Đã có tài khoản rồi? Bấm <b>Quay lại</b> và đăng nhập đúng email đã được duyệt."],
+    pending: ["Tài khoản", ""],
   }[v];
   const h = document.querySelector(".login-head h2");
   if (h) h.textContent = title;
@@ -128,7 +128,7 @@ function run(mode) {
   if (mode !== "google" && (!email || !pass)) return say("Nhập email và mật khẩu.");
   if (mode === "register" && !strong(pass)) return say("Mật khẩu cần ít nhất 8 ký tự, có chữ hoa, chữ thường, số và ký tự đặc biệt.");
   guard(async () => {
-    say("⏳ Đang kiểm tra...", true);
+    say(mode === "google" ? "Hoàn tất đăng nhập Google trong cửa sổ vừa mở. Nếu trình duyệt chặn cửa sổ, hãy cho phép rồi thử lại." : "⏳ Đang kiểm tra...", true);
     const A = fb.A;
     const cred = mode === "google"
       ? await A.signInWithPopup(fb.auth, new A.GoogleAuthProvider().setCustomParameters({ prompt: "select_account" }))

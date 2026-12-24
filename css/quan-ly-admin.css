@@ -303,3 +303,43 @@ body:not(.is-admin) [data-admin] { display: none !important; }
 .login-box .login-eye{position:absolute;right:4px;top:0;bottom:10px;width:42px;display:flex;align-items:center;justify-content:center;background:none;border:0;padding:0;color:#6b7688;cursor:pointer}
 .login-box .login-eye .slash{display:none}
 .login-box .login-eye[aria-pressed="true"] .slash{display:inline}
+
+/* ===== Màn hình đăng nhập kiểu tối giản: tiêu đề ngoài, thẻ trắng bo tròn ===== */
+#loginOverlay:has(.signin){background:#fff !important;backdrop-filter:none;overflow-y:auto;padding:24px 16px;display:flex;align-items:flex-start;justify-content:center}
+#loginOverlay .login-box.signin{margin:auto;width:100%;max-width:560px;padding:0;background:transparent;border:0 !important;border-radius:0 !important;box-shadow:none !important;overflow:visible;max-height:none;color:#1a1a1a;text-align:center}
+#loginOverlay .signin .login-head{display:block;margin:0 0 44px}
+#loginOverlay .signin .login-head h2{font-family:"Source Serif 4",Georgia,"Times New Roman",serif;font-size:40px;font-weight:600;line-height:1.2;color:#1a1a1a;background:none;-webkit-text-fill-color:currentColor}
+#loginOverlay .signin form{display:flex;flex-direction:column;gap:14px;margin:0;padding:36px;background:#fff;border:1px solid #ececec;border-radius:36px;box-shadow:0 8px 40px rgba(0,0,0,.05)}
+#loginOverlay .signin input{width:100%;box-sizing:border-box;height:52px;margin:0;padding:0 20px;border:1px solid transparent !important;border-radius:12px !important;background:#f2f2f2 !important;color:#1a1a1a;font-size:16px;box-shadow:none}
+#loginOverlay .signin input:focus{outline:0;background:#fff !important;border-color:#1a1a1a !important}
+#loginOverlay .signin .login-pass input{padding-right:52px}
+#loginOverlay .signin .login-eye{top:0;bottom:0;margin:0}
+#loginOverlay .signin .btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:52px;margin:0;padding:0 16px;border-radius:12px !important;font-size:16px;font-weight:500;box-shadow:none !important;transform:none}
+#loginOverlay .signin .btn-primary{background:#1a1a1a !important;border:0;color:#fff !important}
+#loginOverlay .signin .btn-primary:hover{background:#333 !important}
+#loginOverlay .signin .btn-google{background:#f2f2f2 !important;border:0;color:#1a1a1a !important}
+#loginOverlay .signin .btn-google:hover{background:#e8e8e8 !important}
+#loginOverlay .signin .btn:focus-visible,#loginOverlay .signin .login-link:focus-visible{outline:2px solid #1a1a1a;outline-offset:2px}
+#loginOverlay .signin .login-or{font-size:14px;letter-spacing:.04em;color:#666}
+#loginOverlay .signin .login-hint{margin:0;font-size:14.5px;line-height:1.5;color:#666}
+#loginOverlay .signin .login-link{color:#555;padding:2px}
+#loginOverlay .signin .login-link b{color:#1a1a1a;text-decoration:underline}
+#loginOverlay .signin .login-right{margin:-6px 0 -2px auto}
+#loginOverlay .signin .login-exit{color:#888}
+#loginOverlay .signin #fbMsg{margin:0;text-align:center}
+#loginOverlay .signin .login-foot{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;margin-top:18px}
+#loginOverlay .signin .login-ver{margin:0;background:none;color:#888;font-weight:500}
+#loginOverlay .signin .login-tip{background:#f2f2f2;color:#555}
+#loginOverlay .signin .login-tip:hover,#loginOverlay .signin .login-tip:focus{background:#1a1a1a;color:#fff}
+#loginOverlay .signin .login-tip-text{left:0;right:0;top:auto;bottom:calc(100% + 10px);background:#1a1a1a}
+@media (max-width:600px){#loginOverlay .signin .login-head{margin-bottom:24px}#loginOverlay .signin .login-head h2{font-size:32px}#loginOverlay .signin form{padding:24px 20px;border-radius:28px}}
+/* Nón Noel treo vắt trên góc phải của thẻ, đung đưa nhẹ quanh điểm móc */
+#loginOverlay .signin .noel-hat{top:54px;right:-21px;transform:rotate(40deg);animation:hat-hang 3.2s ease-in-out infinite}
+@keyframes hat-hang{0%,100%{transform:rotate(36deg)}50%{transform:rotate(46deg)}}
+@media (max-width:700px){#loginOverlay .signin .noel-hat{top:27px;right:10px;animation-name:hat-hang-sm}}
+@keyframes hat-hang-sm{0%,100%{transform:rotate(24deg)}50%{transform:rotate(33deg)}}
+@media (max-width:600px){#loginOverlay .signin .noel-hat{top:27px}}
+@media (min-width:601px) and (max-width:700px){#loginOverlay .signin .noel-hat{top:57px}}
+/* Số phiên bản nằm cùng hàng với tiêu đề, giữ cỡ chữ nhỏ */
+#loginOverlay .signin .login-head{display:flex;align-items:baseline;justify-content:center;gap:10px}
+#loginOverlay .signin .login-head .login-ver{margin:0;padding:0}

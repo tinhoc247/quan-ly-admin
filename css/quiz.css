@@ -462,3 +462,23 @@ html[data-theme=dark] body.pre-start .start-card { background: rgba(20, 27, 56, 
   body.mode-kiemtra .header-right { flex: 0 1 auto !important; max-width: 32%; }
   body.mode-kiemtra .header-right #studentBadge { overflow-wrap: anywhere; }
 }
+
+/* ===== Màn "Thông tin" trước khi làm bài: cùng kiểu với màn đăng nhập ===== */
+html body.pre-start,html[data-theme] body.pre-start{background:#fff !important}
+html body #startScreen.signin-info{--si-bg:#fff;--si-fg:#1a1a1a;--si-field:#f2f2f2;--si-line:#ececec;--si-mute:#666;max-width:560px;margin-left:auto;margin-right:auto;padding:0 !important;background:transparent !important;border:0 !important;border-radius:0 !important;box-shadow:none !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important;overflow:visible;color:var(--si-fg)}
+html[data-theme=dark] body.pre-start,html[data-theme=dark][data-theme] body.pre-start{background:#0f1117 !important}
+html[data-theme=dark] body #startScreen.signin-info{--si-bg:#171a22;--si-fg:#f2f2f2;--si-field:#242833;--si-line:#2c303b;--si-mute:#a5abb8}
+#startScreen .start-head{display:flex;align-items:baseline;justify-content:center;gap:10px;margin:0 0 32px}
+html body #startScreen .start-head h2{margin:0;font-family:"Source Serif 4",Georgia,"Times New Roman",serif;font-size:40px;font-weight:600;line-height:1.2;letter-spacing:0;color:var(--si-fg);background:none;-webkit-text-fill-color:currentColor}
+#startScreen .ic3v-start-num{font:500 12px/1.5 system-ui,sans-serif;color:var(--si-mute)}
+#startScreen .start-body{padding:36px;background:var(--si-bg);border:1px solid var(--si-line);border-radius:36px;box-shadow:0 8px 40px rgba(0,0,0,.05)}
+html body #startScreen .start-body p.desc{margin:0 0 18px;text-align:center;font-size:14.5px;color:var(--si-mute)}
+#startScreen .start-body label{color:var(--si-fg);font-weight:600}
+html body #startScreen .start-body .select-input,html body #startScreen .start-body input[type=text]{height:52px;padding-top:0;padding-bottom:0;border:1px solid transparent !important;border-radius:12px !important;background-color:var(--si-field) !important;color:var(--si-fg) !important;box-shadow:none !important}
+html body #startScreen .start-body .select-input:focus,html body #startScreen .start-body input:focus{border-color:var(--si-fg) !important}
+html body #startScreen .start-body .btn-primary{height:52px;border:0;border-radius:12px !important;background:var(--si-fg) !important;color:var(--si-bg) !important;box-shadow:none !important;transform:none}
+#startScreen.signin-info .noel-hat{top:42px;right:-21px;transform:rotate(40deg);animation:hat-hang 3.2s ease-in-out infinite !important}
+@keyframes hat-hang{0%,100%{transform:rotate(36deg)}50%{transform:rotate(46deg)}}
+@keyframes hat-hang-sm{0%,100%{transform:rotate(24deg)}50%{transform:rotate(33deg)}}
+@media (max-width:600px){#startScreen .start-head{margin-bottom:20px}html body #startScreen .start-head h2{font-size:30px}#startScreen .start-body{padding:22px 18px;border-radius:28px}#startScreen.signin-info .noel-hat{top:20px;right:10px;animation-name:hat-hang-sm !important}}
+@media (prefers-reduced-motion:reduce){#startScreen.signin-info .noel-hat{animation:none !important}}
