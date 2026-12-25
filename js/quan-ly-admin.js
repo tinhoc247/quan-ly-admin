@@ -653,7 +653,8 @@ function appLinks() {
   readStore(appLinkKey("links"), []).forEach((l) => add(l, true));
   const names = readStore(appLinkKey("names"), {});
   const edits = readStore(appLinkKey("edits"), {}); // link gốc -> link đã sửa trên máy này
-  return Array.from(map.values()).map((l, i) => {
+  const hidden = readStore(appLinkKey("hidden"), []); // link tài khoản đã xoá trên máy này
+  return Array.from(map.values()).filter((l) => !hidden.includes(l.url)).map((l, i) => {
     const url = edits[l.url] || l.url;
     return { ...l, url, source: l.url, name: names[url] || l.name || "Link " + (i + 1) };
   });
@@ -732,6 +733,18 @@ function renderAppLinkNames() {
     row.append(input, url);
     box.append(row);
   });
+  if (readStore(appLinkKey("hidden"), []).length) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn btn-ghost";
+    btn.textContent = "↩️ Khôi phục link đã xoá";
+    btn.addEventListener("click", () => {
+      writeStore(appLinkKey("hidden"), []);
+      renderAppLinks();
+      setLog("appLinkLog", "ok", "Đã khôi phục link.");
+    });
+    box.append(btn);
+  }
 }
 function renderAppLinks() {
   syncActiveWebAppUrl();
@@ -742,7 +755,7 @@ function renderAppLinks() {
     if (!sel.options.length) sel.add(new Option("Chưa có link app", ""));
     const active = activeAppLink();
     renderAppLinkNames();
-    document.getElementById("appLinkDelBtn").disabled = !(active && active.local);
+    document.getElementById("appLinkDelBtn").disabled = !active;
   }
   renderResultRecipientNotice();
 }
@@ -756,6 +769,7 @@ function saveAppLink() {
   if (!writeStore(appLinkKey("links"), mine.concat({ name, url })))
     return setLog("appLinkLog", "err", "Trình duyệt không cho lưu (bộ nhớ đầy hoặc bị chặn).");
   setAppLinkName(url, name);
+  writeStore(appLinkKey("hidden"), readStore(appLinkKey("hidden"), []).filter((u) => u !== url));
   writeStore(appLinkKey("active"), url);
   document.getElementById("appLinkName").value = document.getElementById("appLinkUrl").value = "";
   renderAppLinks();
@@ -763,9 +777,15 @@ function saveAppLink() {
 }
 function deleteAppLink() {
   const active = activeAppLink();
-  if (!active || !active.local || !confirm("Xoá link của " + active.name + " trên máy này?")) return;
-  writeStore(appLinkKey("links"), readStore(appLinkKey("links"), []).filter((l) => l.url !== active.url));
+  if (!active || !confirm("Xoá link của " + active.name + " trên máy này?")) return;
+  // Gỡ bản tự thêm; nếu link còn đến từ tài khoản thì ẩn nó đi.
+  writeStore(appLinkKey("links"), readStore(appLinkKey("links"), []).filter((l) => l.url !== active.url && l.url !== active.source));
+  if (!active.local) {
+    const hidden = readStore(appLinkKey("hidden"), []);
+    writeStore(appLinkKey("hidden"), hidden.concat(active.source));
+  }
   renderAppLinks();
+  setLog("appLinkLog", "ok", "Đã xoá link của " + active.name + ".");
 }
 // Hỏi chính app đó: còn hoạt động không, và tài khoản này có quyền gì trên sheet của trường.
 async function checkAppLink() {

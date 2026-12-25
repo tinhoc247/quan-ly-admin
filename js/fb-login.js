@@ -19,7 +19,7 @@ function showPass(on) {
 function view(v) {
   const show = {
     login: ["fbEmail", "fbPass", "fbForgot", "fbLogin", "fbOr", "fbGoogle", "fbRegister"],
-    register: ["fbEmail", "fbPass", "fbRegister", "fbBack"],
+    register: ["fbGoogle", "fbOr", "fbEmail", "fbPass", "fbRegister", "fbBack"],
     profile: ["fbName", "fbLink", "fbRegister", "fbBack"],
     pending: ["fbBack"],
   }[v];
@@ -31,7 +31,7 @@ function view(v) {
   showPass(false);
   const [title, hint] = {
     login: ["Đăng nhập", ""],
-    register: ["Đăng ký", "Chỉ dành cho người <b>chưa từng có</b> tài khoản. Mật khẩu từ 8 ký tự, có chữ hoa, chữ thường, số và ký tự đặc biệt."],
+    register: ["Đăng ký", "Chỉ dành cho người <b>chưa từng có</b> tài khoản. Nếu dùng email, mật khẩu từ 8 ký tự, có chữ hoa, chữ thường, số và ký tự đặc biệt."],
     profile: ["Hoàn tất đăng ký", "Đã có tài khoản rồi? Bấm <b>Quay lại</b> và đăng nhập đúng email đã được duyệt."],
     pending: ["Tài khoản", ""],
   }[v];
@@ -39,6 +39,7 @@ function view(v) {
   if (h) h.textContent = title;
   $("fbHint").innerHTML = hint;
   $("fbHint").style.display = hint ? "" : "none";
+  $("fbGoogle").querySelector("span").textContent = (v === "register" ? "Đăng ký" : "Đăng nhập") + " bằng Google";
   $("fbPass").autocomplete = v === "register" ? "new-password" : "current-password";
   const reg = $("fbRegister");
   reg.className = v === "login" ? "login-link" : "btn btn-primary";
