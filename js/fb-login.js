@@ -1,4 +1,4 @@
-// Đăng nhập dùng chung với web "Quản lý học tập" (cùng dự án Firebase, cùng tài khoản, cùng duyệt ở trang Quản trị của web đó).
+// Đăng nhập web IC3 bằng dự án Firebase "ic3-admin-github"; tài khoản được duyệt ở collection "users" của dự án này.
 const $ = (id) => document.getElementById(id);
 const say = (t, ok) => { const m = $("fbMsg"); if (!m) return; m.textContent = t || ""; m.style.display = t ? "block" : "none"; m.className = ok ? "login-status" : "login-error"; };
 const STATE = { pending: "Tài khoản đang chờ quản trị duyệt.", rejected: "Tài khoản đã bị từ chối.", disabled: "Tài khoản đã bị khoá." };
@@ -168,7 +168,7 @@ if ($("fbForm")) {
   $("fbForm").addEventListener("submit", (ev) => ev.preventDefault());
   say("⏳ Đang tải hệ thống đăng nhập...", true);
   try {
-    fb = await import("./fb.js");
+    fb = await import("./fb.js?v=1.31");
     if (!fb.ready) throw new Error("Chưa cấu hình Firebase");
     say("");
     $("fbForm").addEventListener("submit", () => (profileCred ? guard(finish) : run(screen === "register" ? "register" : "login")));

@@ -1,4 +1,4 @@
-import { firebaseConfig } from "./firebase-config.js";
+import { firebaseConfig } from "./firebase-config.js?v=1.31";
 const V = "https://www.gstatic.com/firebasejs/10.14.1/firebase-";
 export const ready = !!firebaseConfig.apiKey;
 export let A, F, auth, db;

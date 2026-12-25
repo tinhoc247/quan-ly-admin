@@ -1,4 +1,4 @@
-// Cấu hình Web app Firebase (project ic3-admin-github)
+// Cấu hình Web app Firebase dùng để đăng nhập web IC3: dự án "ic3-admin-github".
 export const firebaseConfig = {
   apiKey: "AIzaSyDNEs04E2vN6bUDlEvn1At4Dus9Aiy9dO4",
   authDomain: "ic3-admin-github.firebaseapp.com",

@@ -1,7 +1,4 @@
 const QUIZ_MODE = "onluyen";
-document.body.classList.add(
-  QUIZ_MODE === "kiemtra" ? "mode-kiemtra" : "mode-onluyen",
-);
 const IMG_RETRY_MAX = 3;
 const IMG_RETRY_DELAY_MS = 700;
 function imgRetryOnError(imgEl) {
@@ -20,6 +17,9 @@ function imgRetryOnError(imgEl) {
   }, IMG_RETRY_DELAY_MS * (tries + 1));
 }
 window.imgRetryOnError = imgRetryOnError;
+document.body.classList.add(
+  QUIZ_MODE === "kiemtra" ? "mode-kiemtra" : "mode-onluyen",
+);
 let securityViolationCount = 0;
 let securityToastEl = null,
   securityToastMsgEl = null,
@@ -96,14 +96,16 @@ const SCHOOL_LIST = [
 const SCHOOL_OTHER_VALUE = "Khác";
 const QUIZ_LEVEL_LABEL = "";
 const QUIZ_TOPIC_LABEL = "";
-const CLASS_LIST = [];
+const CLASS_LIST = [
+];
 const OPTION_LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H"];
 const EXAM_DURATION_MINUTES = 50;
 const EXAM_DURATION_SECONDS = EXAM_DURATION_MINUTES * 60;
 const TIMER_WARNING_SECONDS = 10 * 60;
 const TIMER_CIRCUMFERENCE = 2 * Math.PI * 38;
 let timerInterval = null;
-const QUIZ = [];
+const QUIZ = [
+];
 let studentInfo = { id: "", name: "", school: "", class: "" };
 let ACTIVE_QUIZ = QUIZ.slice();
 function shuffleArray(arr) {
@@ -788,16 +790,21 @@ function renderAttemptHistoryList() {
     listEl.innerHTML = "";
     return;
   }
+  const modeCount = { onluyen: 0, kiemtra: 0 };
   listEl.innerHTML = history
-    .map(
-      (h, idx) =>
+    .map((h) => {
+      const m = h.mode === "kiemtra" ? "kiemtra" : h.mode === "onluyen" ? "onluyen" : QUIZ_MODE === "kiemtra" ? "kiemtra" : "onluyen";
+      modeCount[m] += 1;
+      const label = (m === "kiemtra" ? "Kiểm tra" : "Ôn tập") + " lần " + modeCount[m];
+      return (
         `<div class="attempt-history-row">` +
-        `<span class="ah-label">Ôn tập lần ${idx + 1}:</span>` +
-        `<span class="ah-score">${h.score}/1000</span>` +
+        `<span class="ah-label ah-${m}">${label}:</span>` +
+        `<span class="ah-score">${h.points}/1000${h.xepLoaiLabel ? " · " + h.xepLoaiLabel : ""}</span>` +
         `<span class="ah-time">⏱ ${formatDuration(h.timeTakenSeconds)}</span>` +
         `<span class="ah-at">${h.at || ""}</span>` +
-        `</div>`,
-    )
+        `</div>`
+      );
+    })
     .join("");
 }
 function enterQuizAfterLock() {
@@ -929,12 +936,7 @@ function requestFullscreenSafe() {
   }
 }
 function showFullscreenExitModal() {
-  const m = document.getElementById("fullscreenExitModal");
-  // Nền ĐEN đặc, che kín toàn bộ bài làm (ép !important để không luật CSS nào đè được).
-  m.style.setProperty("background", "#05060a", "important");
-  m.style.setProperty("backdrop-filter", "none", "important");
-  m.style.setProperty("-webkit-backdrop-filter", "none", "important");
-  m.style.display = "flex";
+  document.getElementById("fullscreenExitModal").style.display = "flex";
 }
 function hideFullscreenExitModal() {
   document.getElementById("fullscreenExitModal").style.display = "none";
@@ -955,29 +957,12 @@ function disableFullscreenLock() {
 ].forEach((evt) => {
   document.addEventListener(evt, () => {
     if (!fullscreenRequired) return;
-    if (isFullscreenActive() && !isExamWindowAway()) hideFullscreenExitModal();
+    if (isFullscreenActive()) hideFullscreenExitModal();
     else showFullscreenExitModal();
   });
 });
-// Học sinh thu nhỏ cửa sổ / chuyển tab / chuyển sang ứng dụng khác:
-// phủ nền đen kín màn hình và hiện thông báo "Chú ý" (cùng modal với thoát toàn màn hình).
-function isExamWindowAway() {
-  return document.hidden || !document.hasFocus();
-}
-function checkExamWindowAway() {
-  if (!fullscreenRequired) return;
-  if (isExamWindowAway() || !isFullscreenActive()) showFullscreenExitModal();
-}
-window.addEventListener("blur", checkExamWindowAway);
-document.addEventListener("visibilitychange", checkExamWindowAway);
 document.getElementById("fullscreenExitRetryBtn").onclick = () => {
-  if (isFullscreenActive()) {
-    // Vẫn đang toàn màn hình (chỉ mất focus/chuyển tab) -> quay lại bài ngay.
-    window.focus();
-    hideFullscreenExitModal();
-    return;
-  }
-  requestFullscreenSafe(); // vào lại toàn màn hình -> sự kiện fullscreenchange sẽ ẩn modal
+  requestFullscreenSafe();
 };
 document.getElementById("resultModalCloseBtn").onclick = () => {
   document.getElementById("resultModal").style.display = "none";
@@ -1213,51 +1198,67 @@ function computeQuestionPoints(q, pointsPerQuestion) {
   }
   return computeCorrect(q) ? pointsPerQuestion : 0;
 }
-function getScoreTier(points) {
-  if (points >= 1000)
+const PASS_THRESHOLD_POINTS = 800;
+function getResultTier(points, hasXepLoai) {
+  const passed = points >= PASS_THRESHOLD_POINTS;
+  if (!passed) {
     return {
-      tier: "xuatsac",
-      passed: true,
-      classification: "Xuất sắc",
-      statusClass: "pass",
-      emoji: "🏆",
-      statusText: "ĐẠT",
-      faceClass: "perfect",
+      passed: false,
+      xepLoai: null,
+      xepLoaiLabel: "",
+      statusClass: "fail",
+      statusText: "CHƯA ĐẠT",
+      emoji: "🌱",
+      faceClass: "sad",
       faceMsg:
-        "🎉 Tuyệt vời! Bạn đã hoàn thành bài rất tốt. Hãy tiếp tục phát huy nhé!",
+        "📚 Đừng bỏ cuộc! Hãy xem lại phần giải thích, ôn tập thêm và thử lại nhé!",
     };
-  if (points >= 900)
+  }
+  if (!hasXepLoai) {
     return {
-      tier: "gioi",
       passed: true,
-      classification: "Giỏi",
+      xepLoai: null,
+      xepLoaiLabel: "",
       statusClass: "pass",
-      emoji: "🥇",
       statusText: "ĐẠT",
+      emoji: "🎉",
       faceClass: "perfect",
-      faceMsg: "🌟 Rất tốt! Bạn đã nắm chắc phần lớn kiến thức bài học!",
+      faceMsg: "🎉 Chúc mừng! Bạn đã hoàn thành bài rất tốt!",
     };
-  if (points >= 800)
+  }
+  if (points >= 1e3) {
     return {
-      tier: "kha",
       passed: true,
-      classification: "Khá",
+      xepLoai: "xuatsac",
+      xepLoaiLabel: "Xuất sắc",
       statusClass: "pass",
-      emoji: "🥈",
       statusText: "ĐẠT",
-      faceClass: "neutral",
-      faceMsg: "👍 Khá tốt! Ôn lại những câu chưa chắc để tiến bộ hơn nhé!",
+      emoji: "🏆",
+      faceClass: "perfect",
+      faceMsg: "🏆 Xuất sắc! Điểm tuyệt đối, quá tuyệt vời!",
     };
+  }
+  if (points >= 900) {
+    return {
+      passed: true,
+      xepLoai: "gioi",
+      xepLoaiLabel: "Giỏi",
+      statusClass: "pass",
+      statusText: "ĐẠT",
+      emoji: "🎉",
+      faceClass: "perfect",
+      faceMsg: "🎉 Giỏi lắm! Bạn đã làm rất tốt, tiếp tục phát huy nhé!",
+    };
+  }
   return {
-    tier: "fail",
-    passed: false,
-    classification: null,
-    statusClass: "fail",
-    emoji: "🌱",
-    statusText: "CHƯA ĐẠT",
-    faceClass: "sad",
-    faceMsg:
-      "📚 Đừng bỏ cuộc! Hãy xem lại phần giải thích, ôn tập thêm và thử lại nhé!",
+    passed: true,
+    xepLoai: "kha",
+    xepLoaiLabel: "Khá",
+    statusClass: "pass",
+    statusText: "ĐẠT",
+    emoji: "👍",
+    faceClass: "neutral",
+    faceMsg: "👍 Khá tốt! Cố gắng thêm chút nữa để đạt loại Giỏi nhé!",
   };
 }
 function startExamTimer() {
@@ -1565,8 +1566,8 @@ document.addEventListener("click", () => {
 function buildQuestionPreImageEl(q, side) {
   const preImg = document.createElement("img");
   preImg.className = "q-pre-image zoomable-img";
-  preImg.src = q.preImage;
   preImg.onerror = () => imgRetryOnError(preImg);
+  preImg.src = q.preImage;
   preImg.alt = "";
   preImg.addEventListener("click", (e) => {
     e.stopPropagation();
@@ -1616,8 +1617,8 @@ function renderAll() {
     const imgCol = document.createElement("div");
     imgCol.className = "q-row-image";
     const preImg = document.createElement("img");
-    preImg.src = q.preImage;
     preImg.onerror = () => imgRetryOnError(preImg);
+    preImg.src = q.preImage;
     preImg.alt = "";
     preImg.classList.add("zoomable-img");
     preImg.addEventListener("click", (e) => {
@@ -1806,8 +1807,8 @@ function openImageZoom(src) {
     document.body.appendChild(ov);
   }
   const zoomImg = ov.querySelector("img");
-  zoomImg.src = src;
   zoomImg.onerror = () => imgRetryOnError(zoomImg);
+  zoomImg.src = src;
   ov.classList.add("active");
 }
 function renderChoiceQuestion(q, body, s, multi) {
@@ -1831,8 +1832,8 @@ function renderChoiceQuestion(q, body, s, multi) {
     const makeOptImg = () => {
       const img = document.createElement("img");
       img.className = "option-img zoomable-img";
-      img.src = optImg.src;
       img.onerror = () => imgRetryOnError(img);
+      img.src = optImg.src;
       img.alt = "";
       img.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -2309,8 +2310,8 @@ function renderImagePoint(q, body, s) {
   const locked = isLocked(q);
   const img = document.createElement("img");
   img.className = "image-stage-img";
-  img.src = q.image;
   img.onerror = () => imgRetryOnError(img);
+  img.src = q.image;
   img.alt = q.question;
   img.draggable = false;
   stage.appendChild(img);
@@ -2875,10 +2876,11 @@ function renderSelectFill(q, body, s) {
         placeholderOpt.value = "";
         placeholderOpt.textContent = "________";
         selectEl.appendChild(placeholderOpt);
-        const allowedIdx =
-          Array.isArray(q.blankOptions) &&
-          Array.isArray(q.blankOptions[blankIdx])
-            ? q.blankOptions[blankIdx]
+        const bo = Array.isArray(q.blankOptions) ? q.blankOptions[blankIdx] : null;
+        const allowedIdx = Array.isArray(bo)
+          ? bo
+          : bo && Array.isArray(bo.allowed)
+            ? bo.allowed
             : q.options.map((_, i) => i);
         allowedIdx.forEach((i) => {
           const optEl = document.createElement("option");
@@ -2941,7 +2943,9 @@ function formatStartTime(ts) {
    - Bài nộp khi đang gửi bài khác sẽ xếp hàng và tự gửi (lần đầu) ngay khi tới lượt.
    - Nhiều tab: danh sách bài chưa nộp được đồng bộ; mỗi bài chỉ 1 tab được gửi tại một thời điểm. */
 const RESULT_SEND = {
-  attemptTimeoutMs: 30000,
+  attemptTimeoutMs: 45000,
+  checkTimeoutMs: 15000,
+  autoRetryDelaysMs: [],
   firstJitterMs: 600,
   sendSubmissionId: true,
   storageKey: "quiz_pending_results_v1",
@@ -3008,7 +3012,7 @@ function rsSyncFromStore() {
 function rsClaimRead(id) {
   try {
     const c = JSON.parse(localStorage.getItem(RESULT_SEND.claimKeyPrefix + id) || "null");
-    if (c && c.tab !== RS_TAB && Date.now() - c.t < RESULT_SEND.attemptTimeoutMs + 8000) return c;
+    if (c && c.tab !== RS_TAB && Date.now() - c.t < RESULT_SEND.attemptTimeoutMs + 30000) return c;
   } catch (e) {}
   return null;
 }
@@ -3027,6 +3031,12 @@ function rsSleep(ms) {
 function rsNewId() {
   return "S" + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 6).toUpperCase();
 }
+let ssbExpanded = false;
+let resultSendingId = null;
+let resultSendNote = "";
+let rsBulkRunning = false;
+let rsCurrentId = null;
+const rsSelected = {};
 function rsOthers() {
   return resultSendList.filter((x) => (!resultSendMain || x.id !== resultSendMain.id) && !rsClaimRead(x.id));
 }
@@ -3035,57 +3045,176 @@ function rsEnsureBar() {
   if (bar) return bar;
   bar = document.createElement("div");
   bar.id = "sendStatusBar";
-  bar.setAttribute("role", "status");
   bar.innerHTML =
-    '<div class="ssb-main"><div class="ssb-msg"></div><div class="ssb-actions">' +
-    '<button type="button" class="ssb-btn ssb-retry">🔄 Nộp lại</button>' +
-    '<button type="button" class="ssb-btn ssb-img">🖼️ Tải ảnh điểm</button></div></div>' +
-    '<div class="ssb-old"><div class="ssb-old-msg"></div><div class="ssb-actions">' +
-    '<button type="button" class="ssb-btn ssb-old-retry">🔄 Nộp lại</button>' +
-    '<button type="button" class="ssb-btn ssb-img ssb-old-img">🖼️ Tải ảnh điểm</button></div></div>';
+    '<div class="ssb-panel" role="dialog" aria-label="Danh sách bài chưa nộp"></div>' +
+    '<button type="button" class="ssb-pill" data-act="toggle" aria-live="polite"></button>';
   document.body.appendChild(bar);
-  bar.querySelector(".ssb-retry").onclick = () => rsManualResend(resultSendMain);
-  bar.querySelector(".ssb-img").onclick = () => rsDownloadImage(resultSendMain);
-  bar.querySelector(".ssb-old-retry").onclick = () => rsManualResend(rsOthers()[0]);
-  bar.querySelector(".ssb-old-img").onclick = () => rsDownloadImage(rsOthers()[0]);
+  bar.addEventListener("click", rsBarClick);
+  bar.addEventListener("change", function (e) {
+    const t = e.target;
+    if (!t || !t.getAttribute) return;
+    const act = t.getAttribute("data-act");
+    if (act === "sel") {
+      if (t.checked) rsSelected[t.getAttribute("data-id")] = true;
+      else delete rsSelected[t.getAttribute("data-id")];
+      rsRender();
+    } else if (act === "all") {
+      resultSendList.forEach((x) => {
+        if (t.checked && x.id !== resultSendingId) rsSelected[x.id] = true;
+        else delete rsSelected[x.id];
+      });
+      rsRender();
+    }
+  });
   return bar;
+}
+function rsFindItem(id) {
+  return resultSendList.find((x) => x.id === id) || null;
+}
+function rsSelectedIds() {
+  return resultSendList.filter((x) => rsSelected[x.id] && x.id !== resultSendingId).map((x) => x.id);
+}
+function rsDiscard(ids) {
+  ids.forEach((id) => {
+    if (id === resultSendingId) return;
+    rsRemove(id);
+    delete rsSelected[id];
+    const qi = resultSendQueue.indexOf(id);
+    if (qi !== -1) resultSendQueue.splice(qi, 1);
+    if (resultSendMain && resultSendMain.id === id) {
+      resultSendMain = null;
+      if (resultSendState === "failed") resultSendState = "none";
+    }
+  });
+  rsUpdateSubmitNote();
+  rsRender();
+}
+async function rsResendMany(ids) {
+  if (rsBulkRunning || !ids.length) return;
+  rsBulkRunning = true;
+  rsRender();
+  try {
+    for (let i = 0; i < ids.length; i++) {
+      const it = rsFindItem(ids[i]);
+      if (!it) continue;
+      let w = 0;
+      while (resultSendBusy && w < 240) {
+        await rsSleep(500);
+        w++;
+      }
+      if (resultSendBusy) break;
+      await rsDeliver(it, true);
+    }
+  } finally {
+    rsBulkRunning = false;
+    rsRender();
+  }
+}
+function rsBarClick(e) {
+  const el = e.target && e.target.closest ? e.target.closest("[data-act]") : null;
+  if (!el || el.disabled) return;
+  const act = el.getAttribute("data-act");
+  const id = el.getAttribute("data-id");
+  if (act === "toggle") {
+    ssbExpanded = !ssbExpanded;
+    rsRender();
+  } else if (act === "close") {
+    ssbExpanded = false;
+    rsRender();
+  } else if (act === "resend") {
+    rsResendMany([id]);
+  } else if (act === "resend-sel") {
+    rsResendMany(rsSelectedIds());
+  } else if (act === "img") {
+    const it = rsFindItem(id);
+    if (it) rsDownloadImage(it);
+  } else if (act === "del") {
+    const it = rsFindItem(id);
+    if (!it) return;
+    const p = it.payload || {};
+    if (confirm("Xóa bài của " + (p.name || "") + " – " + (p.score || "") + " khỏi danh sách?\nBài đã xóa sẽ KHÔNG được gửi lên bảng điểm nữa.")) rsDiscard([id]);
+  } else if (act === "del-sel") {
+    const ids = rsSelectedIds();
+    if (ids.length && confirm("Xóa " + ids.length + " bài đã chọn khỏi danh sách?\nBài đã xóa sẽ KHÔNG được gửi lên bảng điểm nữa.")) rsDiscard(ids);
+  }
+}
+function rsItemStatus(it) {
+  if (it.id === resultSendingId) return "⏳ Đang nộp…";
+  if (rsClaimRead(it.id)) return "⏳ Đang nộp ở cửa sổ khác";
+  return "⚠️ " + (it.lastReason ? rsEsc(it.lastReason) : "Chưa nộp");
+}
+function rsPanelHtml() {
+  const list = resultSendList;
+  const busy = resultSendBusy || rsBulkRunning;
+  const selCount = rsSelectedIds().length;
+  const allChecked = list.length > 0 && list.every((x) => rsSelected[x.id] || x.id === resultSendingId);
+  let h =
+    '<div class="ssb-ph"><b>⚠️ Bài chưa nộp (' + list.length + ")</b>" +
+    '<button type="button" class="ssb-x" data-act="close" aria-label="Đóng">✕</button></div>' +
+    '<div class="ssb-tools"><label class="ssb-all"><input type="checkbox" data-act="all"' + (allChecked ? " checked" : "") + "> Chọn tất cả</label>" +
+    '<button type="button" class="ssb-btn" data-act="resend-sel"' + (busy || !selCount ? " disabled" : "") + ">🔄 Nộp lại đã chọn (" + selCount + ")</button>" +
+    '<button type="button" class="ssb-btn ssb-danger" data-act="del-sel"' + (!selCount ? " disabled" : "") + ">🗑 Xóa đã chọn</button></div>" +
+    '<div class="ssb-list">';
+  list.forEach((it) => {
+    const p = it.payload || {};
+    const sending = it.id === resultSendingId;
+    const sub = [p.quizTitle, p.class ? "Lớp " + p.class : "", p.submittedAt].filter(Boolean).map(rsEsc).join(" · ");
+    h +=
+      '<div class="ssb-item"><input type="checkbox" data-act="sel" data-id="' + rsEsc(it.id) + '"' +
+      (rsSelected[it.id] ? " checked" : "") + (sending ? " disabled" : "") + ">" +
+      '<div class="ssb-info"><div class="ssb-nm"><b>' + rsEsc(p.name) + "</b> – " + rsEsc(p.score) + "</div>" +
+      (sub ? '<div class="ssb-sub">' + sub + "</div>" : "") +
+      '<div class="ssb-st">' + rsItemStatus(it) + "</div></div>" +
+      '<div class="ssb-ib">' +
+      '<button type="button" class="ssb-btn" data-act="resend" data-id="' + rsEsc(it.id) + '"' + (busy ? " disabled" : "") + ">🔄 Nộp lại</button>" +
+      '<button type="button" class="ssb-btn ssb-img" data-act="img" data-id="' + rsEsc(it.id) + '">🖼️ Ảnh</button>' +
+      '<button type="button" class="ssb-btn ssb-danger" data-act="del" data-id="' + rsEsc(it.id) + '"' + (sending ? " disabled" : "") + ">🗑 Xóa</button>" +
+      "</div></div>";
+  });
+  h +=
+    '</div><div class="ssb-hint">Nộp lại vẫn không được: bấm <b>Ảnh</b> và gửi ảnh cho giáo viên. Chỉ <b>Xóa</b> khi chắc chắn không cần nộp bài đó.</div>';
+  return h;
 }
 function rsRender() {
   if (!document.body) return;
   rsUpdateSubmitNote();
   const st = resultSendState;
-  const others = rsOthers();
+  const n = resultSendList.length;
   const bar = rsEnsureBar();
   clearTimeout(resultSendHideTimer);
-  if (st === "none" && !others.length) {
-    bar.classList.remove("show");
-    document.body.classList.remove("ssb-open");
+  Object.keys(rsSelected).forEach((id) => {
+    if (!resultSendList.some((x) => x.id === id)) delete rsSelected[id];
+  });
+  if (!n) ssbExpanded = false;
+  if (st === "none" && !n) {
+    bar.className = "";
     return;
   }
-  bar.className = "ssb-" + st + " show";
-  const mainEl = bar.querySelector(".ssb-main");
-  mainEl.style.display = st === "none" ? "none" : "";
-  bar.querySelector(".ssb-msg").innerHTML = resultSendMsg;
-  bar.querySelector(".ssb-retry").style.display = st === "failed" ? "" : "none";
-  bar.querySelector(".ssb-img").style.display = st === "failed" ? "" : "none";
-  const oldEl = bar.querySelector(".ssb-old");
-  if (others.length) {
-    const o = others[0];
-    const p = o.payload || {};
-    oldEl.style.display = "";
-    oldEl.style.marginTop = st === "none" ? "0" : "";
-    bar.querySelector(".ssb-old-msg").innerHTML =
-      "⚠️ <b>Còn " + others.length + " bài " + (st === "failed" ? "khác" : "trước") +
-      " chưa nộp:</b> " + rsEsc(p.name) + " – " + rsEsc(p.score) + (o.lastReason ? " (" + rsEsc(o.lastReason) + ")" : "") + ".";
-    const dis = st === "sending";
-    bar.querySelector(".ssb-old-retry").disabled = dis;
-    bar.querySelector(".ssb-old-img").disabled = false;
+  const waiting = n - (resultSendingId ? 1 : 0);
+  let kind, txt;
+  if (st === "sending" || resultSendingId) {
+    kind = "sending";
+    txt = '<span class="ssb-spin"></span>Bài đang nộp… ' + (resultSendNote ? "(" + resultSendNote + ")" : "vui lòng chờ") + (waiting > 0 ? " · " + waiting + " bài chờ" : "");
+  } else if (n > 0) {
+    kind = "failed";
+    txt = (st === "ok" ? "✅ Bài đã nộp · " : "") + "⚠️ " + n + " bài chưa nộp – bấm để xem";
   } else {
-    oldEl.style.display = "none";
+    kind = "ok";
+    txt = "✅ Bài đã nộp";
   }
-  document.body.classList.add("ssb-open");
-  document.documentElement.style.setProperty("--ssb-h", bar.offsetHeight + "px");
-  if (st === "ok")
+  bar.className = "ssb-" + kind + " show" + (ssbExpanded && n ? " open" : "");
+  bar.querySelector(".ssb-pill").innerHTML = txt;
+  const panel = bar.querySelector(".ssb-panel");
+  if (ssbExpanded && n) {
+    const list = panel.querySelector(".ssb-list");
+    const keep = list ? list.scrollTop : 0;
+    panel.innerHTML = rsPanelHtml();
+    const nl = panel.querySelector(".ssb-list");
+    if (nl) nl.scrollTop = keep;
+  } else {
+    panel.innerHTML = "";
+  }
+  if (st === "ok" && !n)
     resultSendHideTimer = setTimeout(() => {
       resultSendState = "none";
       rsRender();
@@ -3104,7 +3233,7 @@ function rsUpdateSubmitNote() {
     return;
   }
   const done = resultSubmittedId === item.id;
-  const sending = !done && ((resultSendBusy && resultSendMain && resultSendMain.id === item.id) || resultSendQueue.indexOf(item.id) !== -1 || !!rsClaimRead(item.id));
+  const sending = !done && (resultSendingId === item.id || resultSendQueue.indexOf(item.id) !== -1 || !!rsClaimRead(item.id));
   let html;
   if (done) html = "✅ <b>Bài đã nộp</b>";
   else if (sending) html = "⏳ <b>Bài đang nộp… vui lòng chờ</b>";
@@ -3122,14 +3251,14 @@ function rsUpdateSubmitNote() {
     const rb = document.getElementById("resultResendBtn");
     if (rb) {
       rb.style.display = done ? "none" : "";
-      rb.disabled = sending || resultSendBusy;
+      rb.disabled = sending || resultSendBusy || rsBulkRunning;
     }
   }
 }
 function rsResultResend() {
   const it = rsCurrentItem;
   if (!it || resultSubmittedId === it.id) return;
-  if (!resultSendList.some((x) => x.id === it.id)) rsAdd(it);
+  if (!resultSendList.some((x) => x.id === it.id)) rsAdd(it); /* bảo đảm còn trong danh sách chưa nộp */
   rsManualResend(it);
 }
 function rsBuildLocalItem() {
@@ -3232,21 +3361,17 @@ async function rsPostOnce(item) {
       err && err.name === "AbortError" ? "Quá thời gian chờ"
       : navigator.onLine === false ? "Mất kết nối mạng"
       : "Không kết nối được máy chủ";
-    return { ok: false, reason: reason };
+    return { ok: false, reason: reason, maybeWritten: true };
   } finally {
     clearTimeout(timer);
   }
-}
-function rsMarkDone(item) {
-  rsRemove(item.id);
-  rsShow("ok", "✅ <b>Bài đã nộp</b>", item);
 }
 async function rsCheckSent(item) {
   /* Hỏi server: mã nộp này đã ghi vào Sheet chưa? true = đã ghi, false = chưa, null = không biết */
   const ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
   const timer = setTimeout(() => {
     try { ctl && ctl.abort(); } catch (e) {}
-  }, RESULT_SEND.checkTimeoutMs || 15000);
+  }, RESULT_SEND.checkTimeoutMs);
   try {
     const u = item.url + (item.url.indexOf("?") === -1 ? "?" : "&") + "check=" + encodeURIComponent(item.id) + "&_=" + Date.now();
     const res = await fetch(u, { method: "GET", signal: ctl ? ctl.signal : undefined, redirect: "follow", credentials: "omit", cache: "no-store" });
@@ -3275,22 +3400,64 @@ async function rsVerifyWritten(item, r) {
   if (c === false) return { ok: false, reason: "Máy chủ báo nhận bài nhưng chưa ghi điểm vào bảng", maybeWritten: false };
   return r;
 }
+async function rsSendWithRetry(item, isManual) {
+  /* Gửi; nếu thất bại tự thử lại (cùng mã nộp nên server không ghi trùng).
+     Trước mỗi lần thử lại, hỏi server xem bài đã được ghi chưa. */
+  const delays = RESULT_SEND.autoRetryDelaysMs || [];
+  const maxTries = 1; /* chỉ gửi 1 lần, thất bại thì học sinh tự bấm Nộp lại */
+  let last = { ok: false, reason: "Không kết nối được máy chủ" };
+  for (let n = 0; n < maxTries; n++) {
+    if (n > 0) {
+      resultSendNote = "thử lại " + n + "/" + (maxTries - 1);
+      rsClaimSet(item.id);
+      rsRender();
+      await rsSleep((delays[n - 1] || 5000) + Math.random() * 1500);
+    }
+    rsClaimSet(item.id);
+    last = await rsPostOnce(item);
+    if (last.ok && last.queued) return last;
+    if (last.ok) {
+      const v = await rsVerifyWritten(item, last);
+      if (v.ok) return v;
+      last = v;
+    }
+    item.lastReason = last.reason;
+    if (last.permanent) break; /* server từ chối hẳn (thiếu dữ liệu) -> không thử lại */
+    if (last.maybeWritten) {
+      /* quá thời gian / mất kết nối: có thể server đã ghi rồi -> kiểm tra trước khi báo lỗi */
+      const c = await rsCheckSent(item);
+      if (c === true) return { ok: true };
+    }
+  }
+  return last;
+}
+function rsMarkDone(item) {
+  rsRemove(item.id);
+  rsShow("ok", "✅ <b>Bài đã nộp</b>", item);
+}
 async function rsDeliver(item, isManual) {
   if (resultSendBusy) {
     if (!isManual && resultSendQueue.indexOf(item.id) === -1) resultSendQueue.push(item.id);
     return false;
   }
   resultSendBusy = true;
+  resultSendingId = item.id;
   let claimed = false;
   try {
     if (rsClaimRead(item.id)) {
       /* bài này đang được tab/cửa sổ khác nộp: chờ, không gửi trùng */
       rsShow("sending", "Bài đang nộp ở cửa sổ khác... vui lòng chờ", item);
       const t0 = Date.now();
-      while (Date.now() - t0 < RESULT_SEND.attemptTimeoutMs + 8000) {
+      while (Date.now() - t0 < RESULT_SEND.attemptTimeoutMs + 30000) {
         await rsSleep(1000);
         rsSyncFromStore();
         if (!resultSendList.some((x) => x.id === item.id)) {
+          if ((await rsCheckSent(item)) === false) {
+            rsAdd(item);
+            item.lastReason = "Chưa thấy điểm trong bảng";
+            rsShow("failed", rsFailedMessage(item), item);
+            return false;
+          }
           rsShow("ok", "✅ <b>Bài đã nộp</b>", item);
           return true;
         }
@@ -3303,8 +3470,7 @@ async function rsDeliver(item, isManual) {
     claimed = true;
     rsShow("sending", "Bài đang nộp... vui lòng chờ", item);
     if (!isManual) await rsSleep(Math.random() * RESULT_SEND.firstJitterMs);
-    let r = await rsPostOnce(item);
-    if (r.ok && !r.queued) r = await rsVerifyWritten(item, r);
+    const r = await rsSendWithRetry(item, isManual);
     if (r.ok) {
       item.lastReason = "";
       rsMarkDone(item);
@@ -3317,13 +3483,16 @@ async function rsDeliver(item, isManual) {
   } finally {
     if (claimed) rsClaimClear(item.id);
     resultSendBusy = false;
+    resultSendingId = null;
+    resultSendNote = "";
+    rsRender();
     const nextId = resultSendQueue.shift();
     const nxt = nextId && resultSendList.find((x) => x.id === nextId);
     if (nxt) setTimeout(() => rsDeliver(nxt, false), 0);
   }
 }
 function rsManualResend(item) {
-  if (!item || resultSendBusy) return;
+  if (!item || resultSendBusy || rsBulkRunning) return;
   rsDeliver(item, true);
 }
 function rsBuildImage(item) {
@@ -3466,6 +3635,7 @@ window.addEventListener("storage", function (e) {
   const show = () => {
     const first = resultSendList.find((x) => !rsClaimRead(x.id));
     if (first) rsShow("failed", rsFailedMessage(first), first);
+    /* không tự gửi lại: học sinh tự bấm Nộp lại */
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", show);
   else show();
@@ -3475,7 +3645,7 @@ function sendResultToClassSheet(
   correctCount,
   passed,
   timeTakenSeconds,
-  classification,
+  xepLoaiLabel,
 ) {
   if (!CLASS_SHEET_CONFIG.enabled || !CLASS_SHEET_CONFIG.webAppUrl) return;
   const payload = {
@@ -3487,23 +3657,38 @@ function sendResultToClassSheet(
     quizTitle: getResultQuizTitle(),
     mode: QUIZ_MODE === "kiemtra" ? "Kiểm tra" : "Ôn tập",
     score: `${points}/1000`,
-    xepLoai:
-      QUIZ_MODE === "kiemtra" && classification ? classification : "",
+    xepLoai: xepLoaiLabel || "",
     passed: passed,
     correctCount: correctCount,
     totalCount: ACTIVE_QUIZ.length,
     startTime: quizStartTime ? formatStartTime(quizStartTime) : "",
   };
   const subId = rsNewId();
-  if (RESULT_SEND.sendSubmissionId) payload.submissionId = subId;
+  if (RESULT_SEND.sendSubmissionId) { payload.submissionId = subId; payload.sid = subId; }
   const item = { id: subId, url: CLASS_SHEET_CONFIG.webAppUrl, payload: payload, ts: Date.now() };
+  rsCurrentId = subId;
   rsCurrentItem = item;
   rsAdd(item);
   rsDeliver(item, false); /* đang bận bài khác -> tự xếp hàng, gửi ngay khi tới lượt */
 }
 const CONFETTI_PRESETS = {
-  pass: {
-    count: 70,
+  kha: {
+    count: 55,
+    colors: ["#2f6fed", "#14b8a6", "#1f9d55", "#a855f7"],
+    duration: [2.2, 2.8],
+  },
+  gioi: {
+    count: 100,
+    colors: ["#2f6fed", "#1f9d55", "#f4c542", "#a855f7", "#ec4899", "#14b8a6"],
+    duration: [2.6, 3.4],
+  },
+  xuatsac: {
+    count: 160,
+    colors: ["#f4c542", "#eab308", "#f97316", "#e0433c", "#a855f7", "#2f6fed"],
+    duration: [3, 4],
+  },
+  default: {
+    count: 90,
     colors: [
       "#e0433c",
       "#2f6fed",
@@ -3514,57 +3699,46 @@ const CONFETTI_PRESETS = {
       "#14b8a6",
       "#f97316",
     ],
-    waves: 1,
-  },
-  kha: {
-    count: 60,
-    colors: ["#2f6fed", "#1f9d55", "#14b8a6", "#a855f7"],
-    waves: 1,
-  },
-  gioi: {
-    count: 120,
-    colors: ["#f4c542", "#f97316", "#e0433c", "#a855f7", "#2f6fed"],
-    waves: 1,
-  },
-  xuatsac: {
-    count: 90,
-    colors: ["#ffd700", "#ffb703", "#f4c542", "#fff4cc", "#f97316"],
-    waves: 2,
+    duration: [2.6, 3.5],
   },
 };
-function fireConfetti(preset) {
-  const cfg = CONFETTI_PRESETS[preset] || CONFETTI_PRESETS.pass;
-  function burst() {
-    const layer = document.createElement("div");
-    layer.className = "confetti-layer";
-    for (let i = 0; i < cfg.count; i++) {
-      const piece = document.createElement("span");
-      piece.className = "confetti-piece";
-      const left = Math.random() * 100;
-      const duration = 2.6 + Math.random() * 0.9;
-      const delay = Math.random() * 0.5;
-      const drift = Math.random() * 140 - 70 + "px";
-      const spin =
-        (Math.random() > 0.5 ? 1 : -1) * (360 + Math.random() * 540) + "deg";
-      const color = cfg.colors[Math.floor(Math.random() * cfg.colors.length)];
-      piece.style.left = left + "vw";
-      piece.style.background = color;
-      piece.style.animationDuration = duration + "s";
-      piece.style.animationDelay = delay + "s";
-      piece.style.setProperty("--confetti-drift", drift);
-      piece.style.setProperty("--confetti-spin", spin);
-      if (Math.random() > 0.5) piece.style.borderRadius = "50%";
-      layer.appendChild(piece);
-    }
-    document.body.appendChild(layer);
-    setTimeout(() => {
-      layer.remove();
-    }, 3600);
+function fireConfetti(tier) {
+  const preset = CONFETTI_PRESETS[tier] || CONFETTI_PRESETS.default;
+  const layer = document.createElement("div");
+  layer.className = "confetti-layer";
+  const [minDur, maxDur] = preset.duration;
+  for (let i = 0; i < preset.count; i++) {
+    const piece = document.createElement("span");
+    piece.className = "confetti-piece";
+    const left = Math.random() * 100;
+    const duration = minDur + Math.random() * (maxDur - minDur);
+    const delay = Math.random() * 0.5;
+    const drift = Math.random() * 140 - 70 + "px";
+    const spin =
+      (Math.random() > 0.5 ? 1 : -1) * (360 + Math.random() * 540) + "deg";
+    const color = preset.colors[Math.floor(Math.random() * preset.colors.length)];
+    piece.style.left = left + "vw";
+    piece.style.background = color;
+    piece.style.animationDuration = duration + "s";
+    piece.style.animationDelay = delay + "s";
+    piece.style.setProperty("--confetti-drift", drift);
+    piece.style.setProperty("--confetti-spin", spin);
+    if (Math.random() > 0.5) piece.style.borderRadius = "50%";
+    layer.appendChild(piece);
   }
-  burst();
-  if (cfg.waves > 1) setTimeout(burst, 400);
+  document.body.appendChild(layer);
+  setTimeout(
+    () => {
+      layer.remove();
+    },
+    (maxDur + 0.6) * 1000,
+  );
+  if (tier === "xuatsac") {
+    setTimeout(() => fireConfetti("gioi"), 350);
+  }
 }
 function submitQuiz(force) {
+  if (quizFinished) return; /* chống bấm nộp nhiều lần / hết giờ + bấm tay cùng lúc */
   if (!force) {
     const stillUnanswered = getUnansweredQuestionNumbers();
     if (stillUnanswered.length > 0) {
@@ -3582,75 +3756,75 @@ function submitQuiz(force) {
   const timeTakenSeconds = quizStartTime
     ? Math.round((Date.now() - quizStartTime) / 1e3)
     : 0;
+  const isKiemTra = QUIZ_MODE === "kiemtra";
   const pointsPerQuestion = 1e3 / ACTIVE_QUIZ.length;
   let correctCount = 0;
   let rawPoints = 0;
   ACTIVE_QUIZ.forEach((q) => {
     ensureState(q);
-    const correct = computeCorrect(q);
+    const correct = isKiemTra ? computeCorrect(q) : checkAnswerCorrect(q);
     state[q.id].correct = correct;
-    state[q.id].checked = true;
+    if (!isKiemTra) state[q.id].checked = true;
     if (correct) correctCount++;
     rawPoints += computeQuestionPoints(q, pointsPerQuestion);
   });
   const points = Math.round(rawPoints);
+  const tier = getResultTier(points, isKiemTra);
+  const passed = tier.passed;
   const isPerfect = points >= 1e3;
-  const resultTier = getScoreTier(points);
-  const passed = resultTier.passed;
   lastResult = {
     points: points,
     correctCount: correctCount,
     passed: passed,
+    tier: tier,
     isPerfect: isPerfect,
     timeTakenSeconds: timeTakenSeconds,
-    tier: resultTier.tier,
-    classification: resultTier.classification,
   };
   if (studentInfo) {
     addAttemptHistoryRecord(studentInfo, {
-      score: points,
+      points: points,
+      passed: passed,
+      xepLoaiLabel: tier.xepLoaiLabel,
       correctCount: correctCount,
       total: ACTIVE_QUIZ.length,
       timeTakenSeconds: timeTakenSeconds,
       at: formatStartTime(Date.now()),
+      mode: QUIZ_MODE,
     });
     renderAttemptCount();
   }
   showResultScreen();
-  if (QUIZ_MODE === "kiemtra") showResultPopup();
-  if (passed) {
-    fireConfetti(QUIZ_MODE === "kiemtra" ? resultTier.tier : "pass");
+  if (isKiemTra) {
+    showResultPopup();
+    if (passed) fireConfetti(tier.xepLoai);
+  } else if (passed) {
+    fireConfetti();
   }
   sendResultToClassSheet(
     points,
     correctCount,
     passed,
     timeTakenSeconds,
-    resultTier.classification,
+    tier.xepLoaiLabel,
   );
 }
 function showResultPopup() {
   if (QUIZ_MODE !== "kiemtra") return;
   if (!lastResult) return;
-  const {
-    points: points,
-    passed: passed,
-    isPerfect: isPerfect,
-    classification: classification,
-  } = lastResult;
+  const { points: points, passed: passed, tier: tier } = lastResult;
   const modal = document.getElementById("resultModal");
   if (!modal) return;
   const emojiEl = document.getElementById("resultModalEmoji");
   const titleEl = document.getElementById("resultModalTitle");
   const descEl = document.getElementById("resultModalDesc");
-  if (isPerfect) {
+  if (tier.xepLoai === "xuatsac") {
     emojiEl.textContent = "🏆";
     titleEl.textContent = "Chúc mừng!";
-    descEl.innerHTML = `<b>Chúc mừng ${textToSafeHtml(studentInfo.name)} đã xuất sắc hoàn thành bài!</b><br>Đạt điểm tuyệt đối <b>1000/1000</b> — xếp loại <b>Xuất sắc</b>.`;
+    descEl.innerHTML = `<b>Chúc mừng ${textToSafeHtml(studentInfo.name)} đã xuất sắc hoàn thành bài!</b><br>Đạt điểm tuyệt đối <b>1000/1000</b> — Xếp loại <b>Xuất sắc</b>.`;
   } else if (passed) {
-    emojiEl.textContent = "🎉";
+    emojiEl.textContent = tier.emoji;
     titleEl.textContent = "Hoàn thành bài!";
-    descEl.innerHTML = `Bạn đã hoàn thành bài làm.<br>Điểm đạt: <b>${points}/1000</b> — xếp loại <b>${textToSafeHtml(classification)}</b>.`;
+    descEl.innerHTML = `Bạn đã hoàn thành bài làm.<br>Điểm đạt: <b>${points}/1000</b> — Xếp loại: <b>${tier.xepLoaiLabel}</b>.`;
   } else {
     emojiEl.textContent = "📋";
     titleEl.textContent = "Đã nộp bài";
@@ -3665,24 +3839,18 @@ function showResultScreen() {
     passed: passed,
     timeTakenSeconds: timeTakenSeconds,
     points: points,
-    isPerfect: isPerfect,
-    classification: classification,
+    tier: tier,
   } = lastResult;
   const scoreDisplay = `${points}<span class="result-score-max">/1000</span>`;
-  const classificationLine =
-    QUIZ_MODE === "kiemtra" && passed && classification
-      ? `<p class="result-detail-line" style="margin-top:-6px;color:var(--text-mute);">Xếp loại: <b>${textToSafeHtml(classification)}</b></p>`
+  const xepLoaiBadge =
+    QUIZ_MODE === "kiemtra" && tier.xepLoai
+      ? `<p class="result-detail-line" style="color:${tier.xepLoai === "xuatsac" ? "var(--gold-text)" : tier.xepLoai === "gioi" ? "var(--green-text)" : "var(--blue-dark)"};font-weight:800;">${tier.emoji} Xếp loại: ${tier.xepLoaiLabel}</p>`
       : "";
-  const perfectBadge =
-    QUIZ_MODE === "kiemtra" && isPerfect
-      ? `<p class="result-detail-line" style="color:var(--gold-text);font-weight:800;">🏆 Điểm tuyệt đối!</p>`
-      : "";
-  const resultTier = getScoreTier(points);
   const encouragementEmoji =
-    resultTier.faceMsg.match(/^[^\s]+/)?.[0] || resultTier.emoji;
-  const encouragementText = resultTier.faceMsg.replace(/^[^\s]+\s*/, "");
+    tier.faceMsg.match(/^[^\s]+/)?.[0] || tier.emoji;
+  const encouragementText = tier.faceMsg.replace(/^[^\s]+\s*/, "");
   const mount = DOM.mainCard;
-  mount.innerHTML = `\n    <div class="result-card">\n      <div class="result-encouragement ${resultTier.faceClass}"><span class="result-encouragement-emoji">${encouragementEmoji}</span><span>${textToSafeHtml(encouragementText)}</span></div>\n      <div class="q-label" style="justify-content:center;display:block;text-align:center;">KẾT QUẢ BÀI LÀM</div>\n      <div class="result-score">${scoreDisplay}</div>\n      ${classificationLine}\n      <div class="result-status ${resultTier.statusClass}">${resultTier.emoji} ${resultTier.statusText}</div>\n      ${perfectBadge}\n      <p class="result-detail-line">Bạn trả lời đúng <b>${correctCount}/${ACTIVE_QUIZ.length}</b> câu hỏi.</p>\n      <p class="result-time-line">⏱ Tổng thời gian làm bài: <b>${formatDuration(timeTakenSeconds)}</b></p>\n      <div style="display:flex;gap:10px;justify-content:center;margin-top:18px;flex-wrap:wrap;">\n        <button type="button" class="btn btn-primary" id="resultDownloadBtn" onclick="rsResultDownload()">📄 Tải phiếu điểm</button><button class="btn btn-primary" onclick="restartQuiz()">Làm lại</button>\n      </div>\n      <div id="resultSendActions" style="display:none;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap;"><button type="button" class="btn btn-ghost" id="resultResendBtn" onclick="rsResultResend()">🔄 Nộp lại</button></div>\n      <p class="result-submit-note" id="resultSubmitNote" style="display:none;"></p>\n    </div>\n  `;
+  mount.innerHTML = `\n    <div class="result-card">\n      <div class="result-encouragement ${tier.faceClass}"><span class="result-encouragement-emoji">${encouragementEmoji}</span><span>${textToSafeHtml(encouragementText)}</span></div>\n      <div class="q-label" style="justify-content:center;display:block;text-align:center;">KẾT QUẢ BÀI LÀM</div>\n      <div class="result-score">${scoreDisplay}</div>\n      <div class="result-status ${tier.statusClass}">${tier.emoji} ${tier.statusText}</div>\n      ${xepLoaiBadge}\n      <p class="result-detail-line">Bạn trả lời đúng <b>${correctCount}/${ACTIVE_QUIZ.length}</b> câu hỏi.</p>\n      <p class="result-time-line">⏱ Tổng thời gian làm bài: <b>${formatDuration(timeTakenSeconds)}</b></p>\n      <div style="display:flex;gap:10px;justify-content:center;margin-top:18px;flex-wrap:wrap;">\n        <button type="button" class="btn btn-primary" id="resultDownloadBtn" onclick="rsResultDownload()">📄 Tải phiếu điểm</button><button class="btn btn-primary" onclick="restartQuiz()">Làm lại</button>\n      </div>\n      <div id="resultSendActions" style="display:none;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap;"><button type="button" class="btn btn-ghost" id="resultResendBtn" onclick="rsResultResend()">🔄 Nộp lại</button></div>\n      <p class="result-submit-note" id="resultSubmitNote" style="display:none;"></p>\n    </div>\n  `;
   rsUpdateSubmitNote();
   renderSidebar();
 }
@@ -3780,20 +3948,58 @@ function restartQuiz() {
   });
   var blurOverlay = document.createElement("div");
   blurOverlay.id = "blurOverlay";
+  blurOverlay.setAttribute("role", "alert");
   blurOverlay.innerHTML =
-    '<div class="blur-box">🚫 Nội dung bài làm đã được ẩn vì bạn vừa rời khỏi cửa sổ này.<br>Quay lại đây để tiếp tục làm bài.</div>';
-  function setBlur(active) {
-    blurOverlay.style.display = active ? "flex" : "none";
+    '<div class="blur-box"><div class="blur-icon">🚫</div>' +
+    '<div class="blur-title">Bạn đã rời khỏi bài làm!</div>' +
+    '<div class="blur-text">Nội dung bài làm đã được ẩn.<br>Hãy quay lại cửa sổ này để tiếp tục làm bài.</div>' +
+    '</div>';
+  document.body.appendChild(blurOverlay);
+  var leaveToast = document.createElement("div");
+  leaveToast.id = "leaveToast";
+  leaveToast.className = "leave-toast";
+  document.body.appendChild(leaveToast);
+  var away = false,
+    savedTitle = document.title,
+    titleTimer = null,
+    toastTimer = null;
+  function examActive() {
+    return typeof fullscreenRequired !== "undefined" && fullscreenRequired;
   }
-  window.addEventListener("blur", function () {
-    setBlur(true);
+  function onLeave() {
+    if (away || !examActive()) return;
+    away = true;
     recordSecurityViolation();
-  });
+    blurOverlay.style.display = "flex";
+    savedTitle = document.title;
+    var flip = true;
+    document.title = "⚠️ Quay lại làm bài!";
+    titleTimer = setInterval(function () {
+      flip = !flip;
+      document.title = flip ? "⚠️ Quay lại làm bài!" : savedTitle;
+    }, 1000);
+  }
+  function onReturn() {
+    if (!away) return;
+    away = false;
+    blurOverlay.style.display = "none";
+    clearInterval(titleTimer);
+    document.title = savedTitle;
+    leaveToast.textContent =
+      "⚠️ Bạn vừa rời khỏi bài làm. Hãy tập trung làm bài!";
+    leaveToast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      leaveToast.classList.remove("show");
+    }, 5000);
+  }
+  window.addEventListener("blur", onLeave);
   window.addEventListener("focus", function () {
-    setBlur(false);
+    if (!document.hidden) onReturn();
   });
   document.addEventListener("visibilitychange", function () {
-    setBlur(document.hidden);
+    if (document.hidden) onLeave();
+    else if (document.hasFocus()) onReturn();
   });
 })();
 
