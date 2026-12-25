@@ -625,6 +625,69 @@ function renderHostSelect() {
 // Nguồn: link của tài khoản + ô Link trong sheet user (mỗi dòng "Tên trường | link") + link tự thêm (lưu trên trình duyệt).
 const APP_LINK_RE = /https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec/;
 let SHEET_APP_LINKS = [];
+// Link ghi cố định: lưu ở Firestore collection "appLinks", quyền do Firestore Rules kiểm tra.
+// Hai hằng dưới đây là nơi lưu của bản cũ, chỉ còn dùng để chuyển dữ liệu sang.
+const SHARED_LINKS_COLLECTION = "questionImages";
+const SHARED_LINKS_DOC = "_sharedAppLinks";
+let SHARED_APP_LINKS = [];
+// Link của ai chỉ người đó thấy và quản lý; admin thấy và quản lý tất cả.
+function appLinkOwner() {
+  return window.appLinkStore ? window.appLinkStore.uid() : "";
+}
+function canManageAppLink(l) {
+  return !l.shared || !!(CURRENT_ADMIN_USER && CURRENT_ADMIN_USER.fullAccess) || (!!l.owner && l.owner === appLinkOwner());
+}
+const sameAppLink = (a, b) => a.url === b.url && (a.owner || "") === (b.owner || "");
+// Thêm hoặc ghi đè link của chính mình; 2 người cùng 1 địa chỉ thì mỗi người 1 mục riêng.
+function putSharedAppLink(list, name, url) {
+  const entry = { name, url, owner: appLinkOwner(), ownerName: CURRENT_ADMIN_USER.ten };
+  const old = list.find((l) => sameAppLink(l, entry));
+  return list.filter((l) => !sameAppLink(l, entry)).concat({ ...old, ...entry });
+}
+const isAppAdmin = () => !!(CURRENT_ADMIN_USER && CURRENT_ADMIN_USER.fullAccess);
+const fetchSharedAppLinks = () => window.appLinkStore.list(isAppAdmin());
+// Chuyển link đã lưu ở bản cũ sang appLinks: mỗi người tự chuyển link của mình, admin nhận link chưa có chủ.
+async function migrateOldAppLinks() {
+  const doc = await adminLoad(SHARED_LINKS_COLLECTION, SHARED_LINKS_DOC).catch(() => null);
+  const old = (doc && doc.links) || [];
+  const u = CURRENT_ADMIN_USER;
+  const names = [u.email, u.ten].map((x) => String(x || "").trim().toLowerCase()).filter(Boolean);
+  const mine = old.filter((l) => (l.owner ? names.includes(l.owner) : u.fullAccess));
+  if (!mine.length) return;
+  const have = await fetchSharedAppLinks();
+  for (const l of mine) {
+    if (!have.some((x) => x.url === l.url && x.owner === appLinkOwner()))
+      await window.appLinkStore.save({ name: l.name || "", url: l.url, owner: appLinkOwner(), ownerName: u.ten });
+  }
+  await adminSave(SHARED_LINKS_COLLECTION, { links: old.filter((l) => !mine.includes(l)) }, SHARED_LINKS_DOC);
+}
+// Đọc bản mới nhất, áp thay đổi, rồi chỉ ghi/xoá đúng những mục bị đổi.
+async function updateSharedAppLinks(change, okMsg) {
+  setLog("appLinkLog", "info", "⏳ Đang lưu...");
+  try {
+    const before = await fetchSharedAppLinks();
+    const after = change(before);
+    for (const l of after) if (!before.includes(l)) await window.appLinkStore.save(l);
+    for (const l of before) if (!after.some((x) => x.id === l.id)) await window.appLinkStore.remove(l.id);
+    SHARED_APP_LINKS = await fetchSharedAppLinks();
+    renderAppLinks();
+    setLog("appLinkLog", "ok", okMsg);
+    return true;
+  } catch (err) {
+    renderAppLinks();
+    setLog("appLinkLog", "err", "❌ Chưa lưu được link: " + err.message);
+    return false;
+  }
+}
+function pinAppLink() {
+  const active = activeAppLink();
+  if (!active) return;
+  if (active.shared) return setLog("appLinkLog", "ok", "Link này đã được ghi cố định.");
+  return updateSharedAppLinks(
+    (list) => putSharedAppLink(list, active.name, active.url),
+    "📌 Đã ghi cố định " + active.name + " vào tài khoản của bạn.",
+  );
+}
 function parseAppLinks(text) {
   return String(text || "").split(/[\n;]+/).map((line) => {
     const m = line.match(APP_LINK_RE);
@@ -654,10 +717,15 @@ function appLinks() {
   const names = readStore(appLinkKey("names"), {});
   const edits = readStore(appLinkKey("edits"), {}); // link gốc -> link đã sửa trên máy này
   const hidden = readStore(appLinkKey("hidden"), []); // link tài khoản đã xoá trên máy này
-  return Array.from(map.values()).filter((l) => !hidden.includes(l.url)).map((l, i) => {
-    const url = edits[l.url] || l.url;
-    return { ...l, url, source: l.url, name: names[url] || l.name || "Link " + (i + 1) };
-  });
+  const shared = SHARED_APP_LINKS.map((l) => ({ ...l, shared: true })).filter(canManageAppLink);
+  const taken = new Set(shared.map((l) => l.url));
+  const own = Array.from(map.values())
+    .filter((l) => !hidden.includes(l.url) && !taken.has(l.url) && !taken.has(edits[l.url]))
+    .map((l) => ({ ...l, url: edits[l.url] || l.url, source: l.url }));
+  return shared.map((l) => ({ ...l, source: l.url })).concat(own).map((l, i) => ({
+    ...l,
+    name: (l.shared ? l.name : names[l.url] || l.name) || "Link " + (i + 1),
+  }));
 }
 function activeAppLink() {
   const list = appLinks();
@@ -681,6 +749,15 @@ function setAppLinkUrl(link, value) {
   if ((url.match(APP_LINK_RE) || [])[0] !== url || !url)
     return fail("Link phải có dạng https://script.google.com/macros/s/.../exec");
   if (url === link.url) return renderAppLinks();
+  if (link.shared) {
+    if (!canManageAppLink(link)) return fail("Bạn không quản lý link này.");
+    if (appLinks().some((l) => l.url === url)) return fail("Link này đã có trong danh sách.");
+    if ((activeAppLink() || {}).url === link.url) writeStore(appLinkKey("active"), url);
+    return updateSharedAppLinks(
+      (list) => list.map((l) => (sameAppLink(l, link) ? { ...l, url } : l)),
+      "Đã lưu link mới. Bấm Kiểm tra link để thử.",
+    );
+  }
   if (appLinks().some((l) => l.source !== link.source && (l.url === url || l.source === url)))
     return fail("Link này đã có trong danh sách.");
   const wasActive = (activeAppLink() || {}).url === link.url;
@@ -718,6 +795,11 @@ function renderAppLinkNames() {
     input.setAttribute("aria-label", "Tên trường của link " + l.url);
     input.style.cssText = "width:240px;max-width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px";
     input.addEventListener("change", () => {
+      if (l.shared)
+        return updateSharedAppLinks(
+          (list) => list.map((x) => (sameAppLink(x, l) ? { ...x, name: input.value.trim() } : x)),
+          "Đã lưu tên trường.",
+        );
       if (!setAppLinkName(l.url, input.value.trim()))
         return setLog("appLinkLog", "err", "Trình duyệt không cho lưu tên.");
       renderAppLinks();
@@ -730,6 +812,7 @@ function renderAppLinkNames() {
     url.setAttribute("aria-label", "Địa chỉ link của " + l.name);
     url.style.cssText = "flex:1;min-width:200px;padding:8px 10px;border:1px solid var(--border);border-radius:8px";
     url.addEventListener("change", () => setAppLinkUrl(l, url.value.trim()));
+    if (l.shared && l.owner !== appLinkOwner()) input.title = url.title = "Link của " + (l.ownerName || "chưa rõ chủ");
     row.append(input, url);
     box.append(row);
   });
@@ -751,33 +834,37 @@ function renderAppLinks() {
   const sel = document.getElementById("appLinkSelect");
   if (sel) {
     sel.innerHTML = "";
-    appLinks().forEach((l) => sel.add(new Option(l.name, l.url, false, l.url === WEB_APP_URL)));
+    appLinks().forEach((l) => sel.add(new Option(l.shared && l.owner !== appLinkOwner() ? l.name + " (" + (l.ownerName || "chưa rõ chủ") + ")" : l.name, l.url, false, l.url === WEB_APP_URL)));
     if (!sel.options.length) sel.add(new Option("Chưa có link app", ""));
     const active = activeAppLink();
     renderAppLinkNames();
-    document.getElementById("appLinkDelBtn").disabled = !active;
+    document.getElementById("appLinkDelBtn").disabled = !active || !canManageAppLink(active);
+    document.getElementById("appLinkPinBtn").disabled = !active || !!active.shared;
   }
   renderResultRecipientNotice();
 }
-function saveAppLink() {
+async function saveAppLink() {
   const name = document.getElementById("appLinkName").value.trim();
   const url = document.getElementById("appLinkUrl").value.trim();
   if (!name) return setLog("appLinkLog", "err", "Nhập tên trường.");
   if ((url.match(APP_LINK_RE) || [])[0] !== url)
     return setLog("appLinkLog", "err", "Link phải có dạng https://script.google.com/macros/s/.../exec");
-  const mine = readStore(appLinkKey("links"), []).filter((l) => l.url !== url);
-  if (!writeStore(appLinkKey("links"), mine.concat({ name, url })))
-    return setLog("appLinkLog", "err", "Trình duyệt không cho lưu (bộ nhớ đầy hoặc bị chặn).");
-  setAppLinkName(url, name);
-  writeStore(appLinkKey("hidden"), readStore(appLinkKey("hidden"), []).filter((u) => u !== url));
   writeStore(appLinkKey("active"), url);
-  document.getElementById("appLinkName").value = document.getElementById("appLinkUrl").value = "";
-  renderAppLinks();
-  setLog("appLinkLog", "ok", "Đã lưu và chọn: " + name);
+  const ok = await updateSharedAppLinks(
+    (list) => putSharedAppLink(list, name, url),
+    "📌 Đã ghi cố định và chọn: " + name,
+  );
+  if (ok) document.getElementById("appLinkName").value = document.getElementById("appLinkUrl").value = "";
 }
 function deleteAppLink() {
   const active = activeAppLink();
-  if (!active || !confirm("Xoá link của " + active.name + " trên máy này?")) return;
+  if (!active) return;
+  if (active.shared) {
+    if (!canManageAppLink(active)) return setLog("appLinkLog", "err", "Bạn không quản lý link này.");
+    if (!confirm("Xoá link của " + active.name + "?")) return;
+    return updateSharedAppLinks((list) => list.filter((l) => !sameAppLink(l, active)), "Đã xoá link của " + active.name + ".");
+  }
+  if (!confirm("Xoá link của " + active.name + " trên máy này?")) return;
   // Gỡ bản tự thêm; nếu link còn đến từ tài khoản thì ẩn nó đi.
   writeStore(appLinkKey("links"), readStore(appLinkKey("links"), []).filter((l) => l.url !== active.url && l.url !== active.source));
   if (!active.local) {
@@ -809,6 +896,17 @@ async function checkAppLink() {
   }
 }
 function initAppLinks() {
+  SHARED_APP_LINKS = [];
+  const owner = CURRENT_ADMIN_USER;
+  migrateOldAppLinks()
+    .catch((err) => console.warn("Chưa chuyển được link cũ:", err))
+    .then(fetchSharedAppLinks)
+    .then((links) => {
+      if (CURRENT_ADMIN_USER !== owner) return;
+      SHARED_APP_LINKS = links;
+      renderAppLinks();
+    })
+    .catch((err) => setLog("appLinkLog", "err", "Không tải được link đã ghi cố định: " + err.message));
   SHEET_APP_LINKS = [];
   renderAppLinks();
   const user = CURRENT_ADMIN_USER;
@@ -826,6 +924,7 @@ document.getElementById("appLinkSelect")?.addEventListener("change", (e) => {
 });
 document.getElementById("appLinkSaveBtn")?.addEventListener("click", saveAppLink);
 document.getElementById("appLinkDelBtn")?.addEventListener("click", deleteAppLink);
+document.getElementById("appLinkPinBtn")?.addEventListener("click", pinAppLink);
 document.getElementById("appLinkCheckBtn")?.addEventListener("click", checkAppLink);
 
 function syncActiveWebAppUrl() {
@@ -2174,7 +2273,7 @@ async function loadQuestionImagesFromIndexedDB() {
 async function loadSharedQuestionImagesRegistry() {
   try {
     const rows = await adminLoad("questionImages");
-    SHARED_QUESTION_IMAGES = Array.isArray(rows) ? rows : [];
+    SHARED_QUESTION_IMAGES = Array.isArray(rows) ? rows.filter((r) => r.id !== SHARED_LINKS_DOC) : [];
     renderQuestionImageList();
   } catch (err) {
     console.warn("Không tải được danh sách ảnh dùng chung (Firestore):", err);

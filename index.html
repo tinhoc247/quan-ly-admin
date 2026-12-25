@@ -33,8 +33,8 @@
         ⬆️ Nhập danh sách từ Excel
         <input type="file" id="importMergedListInput" accept=".xlsx,.xls"></label></div><div id="classListLog" class="log"></div></div><div class="card" id="cardWorking" style="padding:16px 22px;"><div style="display:flex;flex-direction:column;gap:10px;"><span style="font-weight:700;font-size:14px;white-space:nowrap;">📖 Chọn cấp độ IC3:</span><div class="subject-list" id="subjectTabs"></div></div><p class="hint" style="margin:8px 0 0;">
       Nhấp chọn bộ câu hỏi bạn cần tạo đê.
-    </p></div><div class="card" id="cardAppLinks"><h2>🔗 Link app theo trường</h2><p class="desc">Mỗi trường một Google Sheet. Chọn trường trước khi tạo bộ đề; link tự thêm được lưu trên trình duyệt này.</p>
-<div class="actions" style="align-items:center;flex-wrap:wrap"><select id="appLinkSelect" class="select-input" style="max-width:320px"></select><button type="button" class="btn btn-ghost" id="appLinkCheckBtn">🔎 Kiểm tra link</button><button type="button" class="btn btn-danger" id="appLinkDelBtn">🗑️ Xoá</button></div>
+    </p></div><div class="card" id="cardAppLinks"><h2>🔗 Link app theo trường</h2><p class="desc">Mỗi trường một Google Sheet. Chọn trường trước khi tạo bộ đề; link của bạn chỉ bạn và admin thấy.</p>
+<div class="actions" style="align-items:center;flex-wrap:wrap"><select id="appLinkSelect" class="select-input" style="max-width:320px"></select><button type="button" class="btn btn-ghost" id="appLinkCheckBtn">🔎 Kiểm tra link</button><button type="button" class="btn btn-ghost" id="appLinkPinBtn">📌 Ghi cố định</button><button type="button" class="btn btn-danger" id="appLinkDelBtn">🗑️ Xoá</button></div>
 <p class="hint">Tên trường và link (sửa trực tiếp, bấm Enter để lưu):</p><div id="appLinkNames" style="margin-bottom:12px"></div>
 <div class="actions" style="flex-wrap:wrap"><input type="text" id="appLinkName" placeholder="Tên trường" style="flex:1;min-width:180px;padding:9px 10px;border:1px solid var(--border);border-radius:8px;"><input type="url" id="appLinkUrl" placeholder="https://script.google.com/macros/s/.../exec" style="flex:1;min-width:180px;padding:9px 10px;border:1px solid var(--border);border-radius:8px;"><button type="button" class="btn btn-ghost" id="appLinkSaveBtn">➕ Thêm link</button></div>
 <div id="appLinkLog" class="log"></div></div><div class="card" id="cardChooseHost"><h2>🌐 Chọn Host đúng cấp độ - Level bạn cần)</h2><p class="desc">Chọn đúng cấp độ bạn đã chọn ở trên.</p><div id="hostStatus" class="log" style="margin-bottom:10px;"></div><div class="actions" style="align-items:center;gap:8px;flex-wrap:wrap"><select id="hostSelect" style="padding:8px;min-width:280px;border-radius:8px"></select><button class="btn btn-ghost" id="refreshHostListBtn">🔄 Tải lại danh sách</button></div></div><div class="card" id="cardCreateSet"><h2>🎓 Tạo bộ đề theo chủ đề hoặc tuỳ chọn số câu <span class="stat-pill subjectBadge" style="font-size:11px;padding:4px 10px;"></span></h2><p class="desc">
@@ -137,6 +137,6 @@
 
 
 
-<script src="js/version.js?v=1.23" data-page="heThong"></script>
-<script src="js/quan-ly-admin.js?v=1.23"></script>
-<script type="module" src="js/fb-login.js?v=1.23"></script><script src="js/noel.js?v=1"></script></body></html>
+<script src="js/version.js?v=1.27" data-page="heThong"></script>
+<script src="js/quan-ly-admin.js?v=1.27"></script>
+<script type="module" src="js/fb-login.js?v=1.27"></script><script src="js/noel.js?v=1"></script></body></html>

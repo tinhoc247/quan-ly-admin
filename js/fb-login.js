@@ -61,8 +61,6 @@ async function enter(cred, u) {
   const ten = String(u.ten || "").trim();
   const link = String(u.link || "").trim();
   if (!ten) return backToLogin("Hồ sơ của bạn chưa có họ tên. Nhờ quản trị sửa tên rồi đăng nhập lại.");
-  if (u.role !== "admin" && !isLink(link))
-    return backToLogin("Trang này dành cho quản lý: tài khoản của bạn chưa có link app. Nhờ quản trị bấm 🔗 Link app ở trang Quản trị.");
   say("⏳ Đang vào hệ thống...", true);
   const res = await window.enterWithAccount({ ten, link, links: u.links || [], role: u.role, email: cred.user.email });
   if (res && res.error) return backToLogin(res.error);
@@ -141,6 +139,28 @@ function run(mode) {
 }
 
 window.getFbIdToken = async () => (fb && fb.auth.currentUser ? fb.auth.currentUser.getIdToken() : "");
+
+// Kho link app theo tài khoản (collection "appLinks").
+window.appLinkStore = {
+  uid: () => (fb && fb.auth.currentUser ? fb.auth.currentUser.uid : ""),
+  async list(all) {
+    const col = fb.F.collection(fb.db, "appLinks");
+    // Rules chỉ cho user thường truy vấn link của chính mình, nên phải lọc theo ownerUid.
+    const snap = await fb.F.getDocs(all ? col : fb.F.query(col, fb.F.where("ownerUid", "==", this.uid())));
+    return snap.docs.map((d) => {
+      const x = d.data();
+      return { id: d.id, name: x.name, url: x.url, owner: x.ownerUid, ownerName: x.ownerName };
+    });
+  },
+  async save(l) {
+    const col = fb.F.collection(fb.db, "appLinks");
+    const ref = l.id ? fb.F.doc(col, l.id) : fb.F.doc(col);
+    await fb.F.setDoc(ref, { name: l.name || "", url: l.url, ownerUid: l.owner, ownerName: l.ownerName || "" });
+  },
+  async remove(id) {
+    await fb.F.deleteDoc(fb.F.doc(fb.db, "appLinks", id));
+  },
+};
 
 if ($("fbForm")) {
   view("login");
