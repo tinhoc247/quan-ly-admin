@@ -9,9 +9,9 @@
  * — gửi tất cả qua CÙNG 1 URL, phân biệt bằng field "action" trong JSON body (khác
  * Cloud Functions: mỗi function có URL riêng).
  *
- * "get-exam" và "submit-result" không cần đăng nhập (học sinh dùng). Đề thi đầy đủ
+ * "get-exam" và "submit-result" không cần adminKey (học sinh dùng). Đề thi đầy đủ
  * (kèm đáp án đúng) nằm ở collection Firestore "examBanks", CHỈ đọc được qua
- * admin-load (cần đăng nhập quản trị). "get-exam" trả về bản đã ẩn đáp án cho học sinh làm
+ * admin-load (cần adminKey). "get-exam" trả về bản đã ẩn đáp án cho học sinh làm
  * bài; "submit-result" nhận id lựa chọn học sinh đã chọn rồi TỰ CHẤM LẠI ở server
  * dựa trên "examBanks" — xem chi tiết ở khối comment ngay trước actionGetExam_/
  * actionSubmitResult_ phía dưới.
@@ -29,6 +29,8 @@
  *       FIREBASE_CLIENT_EMAIL     = client_email trong JSON
  *       FIREBASE_PRIVATE_KEY      = private_key trong JSON — copy NGUYÊN VĂN, kể cả các
  *                                    ký tự "\n" và dòng "-----BEGIN PRIVATE KEY-----"
+ *       ADMIN_KEY                 = teamgvth (PHẢI khớp const ADMIN_KEY trong
+ *                                    js/quan-ly-admin.js — đổi 1 bên thì phải đổi cả 2)
  *       GOOGLE_SHEET_WEBHOOK_URL  = (tuỳ chọn) URL Apps Script Web App bạn đang dùng để
  *                                    đồng bộ kết quả/đề sang Google Sheet. Bỏ trống thì hệ
  *                                    thống vẫn lưu Firestore bình thường, chỉ mất phần
@@ -61,54 +63,8 @@ function cfg_(key) {
 // ---------------------------------------------------------------------------
 // doPost / doGet — điểm vào duy nhất của Web App
 // ---------------------------------------------------------------------------
-// "get-exam" và "submit-result" công khai (học sinh dùng). Lệnh còn lại phải kèm idToken
-// của tài khoản Firebase đã được duyệt.
+// không cần adminKey: "get-exam" (tải đề đã ẩn đáp án) và "submit-result" (nộp bài, chấm ở server)
 var PUBLIC_ACTIONS = ["get-exam", "submit-result"];
-// Phải cùng dự án với js/firebase-config.js (apiKey web là thông tin công khai).
-var AUTH_API_KEY = "AIzaSyAjMnU-C3XRo06W58uedKb78IzM1Yeet7Y";
-var AUTH_PROJECT_ID = "quan-ly-hoc-tap-d6281";
-var ADMIN_ONLY = "Tài khoản của bạn không có quyền quản trị cho thao tác này.";
-
-// Trả về { admin } nếu tài khoản đã duyệt, ngược lại null. Nhớ kết quả 5 phút.
-function getUser_(idToken) {
-  if (typeof idToken !== "string" || !idToken) return null;
-  var cache = CacheService.getScriptCache();
-  var key = "auth_" + Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, idToken));
-  var hit = cache.get(key);
-  if (hit) return JSON.parse(hit);
-  // 1) Google xác nhận token còn hạn và đúng dự án
-  var res = UrlFetchApp.fetch("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=" + AUTH_API_KEY, {
-    method: "post",
-    contentType: "application/json",
-    payload: JSON.stringify({ idToken: idToken }),
-    muteHttpExceptions: true,
-  });
-  if (res.getResponseCode() !== 200) return null;
-  var acc = (JSON.parse(res.getContentText()).users || [])[0];
-  if (!acc || acc.disabled || !acc.emailVerified) return null;
-  // 2) Đọc hồ sơ users/{uid} bằng chính token đó (cùng rules như trình duyệt)
-  var doc = UrlFetchApp.fetch(
-    "https://firestore.googleapis.com/v1/projects/" + AUTH_PROJECT_ID + "/databases/(default)/documents/users/" + encodeURIComponent(acc.localId),
-    { headers: { Authorization: "Bearer " + idToken }, muteHttpExceptions: true },
-  );
-  if (doc.getResponseCode() !== 200) return null;
-  var f = JSON.parse(doc.getContentText()).fields || {};
-  if (!f.status || f.status.stringValue !== "approved") return null;
-  var user = { admin: !!f.role && f.role.stringValue === "admin" };
-  cache.put(key, JSON.stringify(user), 300);
-  return user;
-}
-
-function isAllowed_(user, action, body) {
-  if (user.admin) return true;
-  if (action === "host-usage") return true;
-  if (action === "deploy-site") return !(body.deleteImagePaths && body.deleteImagePaths.length);
-  if (action === "admin-load") return ["quizzes", "hosts", "emails", "questionImages"].indexOf(body.collection) !== -1;
-  // Ngoại lệ duy nhất cho user thường: dọn link app cũ của mình (migrateOldAppLinks)
-  if (action === "admin-save")
-    return body.collection === "questionImages" && body.docId === "_sharedAppLinks" && !!body.data && Object.keys(body.data).join() === "links";
-  return false;
-}
 
 function doPost(e) {
   var body = {};
@@ -119,13 +75,20 @@ function doPost(e) {
   }
 
   var action = body.action;
+  if (PUBLIC_ACTIONS.indexOf(action) === -1) {
+    var adminKey;
+    try {
+      adminKey = cfg_("ADMIN_KEY");
+    } catch (err) {
+      return jsonOut_({ status: "error", message: err.message });
+    }
+    if (body.adminKey !== adminKey) {
+      return jsonOut_({ status: "error", message: "Sai admin key." });
+    }
+  }
+
   var result;
   try {
-    if (PUBLIC_ACTIONS.indexOf(action) === -1) {
-      var user = getUser_(body.idToken);
-      if (!user) return jsonOut_({ status: "error", message: "Phiên đăng nhập không hợp lệ hoặc tài khoản chưa được duyệt. Hãy tải lại trang và đăng nhập lại." });
-      if (!isAllowed_(user, action, body)) return jsonOut_({ status: "error", message: ADMIN_ONLY });
-    }
     switch (action) {
       case "admin-load":
         result = actionAdminLoad_(body);
@@ -280,7 +243,7 @@ function fsFetch_(path, method, bodyObj) {
 // admin-load — đọc 1 document hoặc cả collection
 // ---------------------------------------------------------------------------
 // "examBanks": mỗi document là 1 đề thi đã "chốt" (title, durationMinutes, questions[] —
-// questions[] giữ NGUYÊN đáp án đúng, chỉ admin (qua admin-load, đăng nhập quản trị) mới đọc được
+// questions[] giữ NGUYÊN đáp án đúng, chỉ admin (qua admin-load, có adminKey) mới đọc được
 // bản đầy đủ này. Học sinh chỉ thấy bản đã ẩn đáp án qua action "get-exam" (actionGetExam_).
 var ALLOWED_READ_COLLECTIONS = ["quizzes", "hosts", "emails", "results", "questionImages", "examBanks"];
 
@@ -296,7 +259,6 @@ function actionAdminLoad_(body) {
     if (r.code !== 200) return { status: "error", message: "Lỗi máy chủ khi đọc Firestore: " + r.text };
     var single = { id: docId };
     Object.assign(single, fsDecodeFields_(r.json.fields));
-    if (collection === "hosts") delete single.token; // token chỉ máy chủ dùng
     return { status: "ok", data: single };
   }
   var all = [];
@@ -309,7 +271,6 @@ function actionAdminLoad_(body) {
       var id = doc.name.split("/").pop();
       var item = { id: id };
       Object.assign(item, fsDecodeFields_(doc.fields));
-      if (collection === "hosts") delete item.token;
       all.push(item);
     });
     pageToken = rr.json.nextPageToken || null;
@@ -403,7 +364,7 @@ function actionAdminSave_(body) {
 // "chuẩn" cỡ nào thì học sinh vẫn tự đọc đáp án rồi điền đúng hết được.
 //
 // BÂY GIỜ: 1 collection Firestore mới "examBanks" lưu bản ĐẦY ĐỦ (có đáp án) của
-// từng đề thi đã "chốt", CHỈ admin đọc được (qua admin-load, cần đăng nhập quản trị).
+// từng đề thi đã "chốt", CHỈ admin đọc được (qua admin-load, cần adminKey).
 // Học sinh gọi "get-exam" (public) để lấy bản đã ẩn đáp án — mỗi lựa chọn/mục
 // được gắn 1 "id" ổn định (vd "o0","o1","l0","r0"...) dựa theo vị trí gốc trong
 // Firestore. Học sinh làm bài, chọn/kéo-thả bằng các id này; khi nộp bài

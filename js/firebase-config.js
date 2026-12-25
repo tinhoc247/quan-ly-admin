@@ -1,6 +1,9 @@
-// Cấu hình Web app Firebase: dùng CHUNG dự án với web "Quản lý học tập" (một tài khoản cho cả hai).
+// Cấu hình Web app Firebase (project ic3-admin-github)
 export const firebaseConfig = {
-  apiKey: "AIzaSyAjMnU-C3XRo06W58uedKb78IzM1Yeet7Y",
-  authDomain: "quan-ly-hoc-tap-d6281.firebaseapp.com",
-  projectId: "quan-ly-hoc-tap-d6281"
+  apiKey: "AIzaSyDNEs04E2vN6bUDlEvn1At4Dus9Aiy9dO4",
+  authDomain: "ic3-admin-github.firebaseapp.com",
+  projectId: "ic3-admin-github",
+  storageBucket: "ic3-admin-github.firebasestorage.app",
+  messagingSenderId: "524868747638",
+  appId: "1:524868747638:web:2f3fc50c624c45779bfa57"
 };

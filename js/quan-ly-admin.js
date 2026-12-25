@@ -96,14 +96,7 @@ const FALLBACK_HOST_LIST = [
     label: '⚠️ Chưa cấu hình host (vào Firestore/collection "hosts" để thêm)',
   },
 ];
-// Không còn mã quản trị ở trình duyệt: mỗi lệnh gửi kèm idToken của tài khoản đang đăng
-// nhập, máy chủ tự kiểm tra tài khoản đó đã duyệt chưa và có quyền gì.
-let markAuthReady;
-const AUTH_READY = new Promise((resolve) => (markAuthReady = resolve));
-async function authToken() {
-  await AUTH_READY; // các lệnh gọi lúc mới mở trang sẽ đợi đến khi đăng nhập xong
-  return window.getFbIdToken();
-}
+const ADMIN_KEY = "teamgvth";
 // BACKEND = Google Apps Script Web App (thay cho Cloud Functions, để dùng được gói Firebase
 // Spark/free — Cloud Functions thế hệ 2 bắt buộc gói Blaze dù có gọi API ngoài hay không).
 // Sau khi deploy apps-script/Code.gs làm Web App (xem hướng dẫn trong file đó), dán URL
@@ -121,7 +114,7 @@ async function callAdminApi(action, payload) {
       // preflight nên request sẽ bị lỗi CORS. Backend (Code.gs) vẫn đọc đúng JSON từ
       // e.postData.contents bất kể Content-Type khai báo là gì.
       headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ action, idToken: await authToken(), ...payload }),
+      body: JSON.stringify({ action, adminKey: ADMIN_KEY, ...payload }),
     });
   } catch (err) {
     throw new Error(
@@ -451,8 +444,6 @@ function fetchHostSheetJSONP_LEGACY() {
   });
 }
 async function syncHostSheetToFirestore(sheetHosts) {
-  await AUTH_READY;
-  if (!isAppAdmin()) return; // chỉ quản trị được ghi danh sách host
   await Promise.all(
     sheetHosts.map(async (h) => {
       try {
@@ -5728,7 +5719,6 @@ function formatGreetingTime(d) {
   return wd + ", " + dateStr + " · " + timeStr;
 }
 function unlockAdminApp(user) {
-  markAuthReady();
   CURRENT_ADMIN_USER = user;
   document.body.classList.remove("admin-locked");
   const overlay = document.getElementById("loginOverlay");
