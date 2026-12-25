@@ -2942,7 +2942,7 @@ function formatStartTime(ts) {
    - Nhiều tab: danh sách bài chưa nộp được đồng bộ; mỗi bài chỉ 1 tab được gửi tại một thời điểm. */
 const RESULT_SEND = {
   attemptTimeoutMs: 30000,
-  firstJitterMs: 2000,
+  firstJitterMs: 600,
   sendSubmissionId: true,
   storageKey: "quiz_pending_results_v1",
   claimKeyPrefix: "quiz_sending_claim_v1:",
@@ -3201,7 +3201,8 @@ async function rsJudge(res) {
     if (j && (j.written === false || j.saved === false || j.updated === false || j.found === false ||
         /^(not_?found|no_?match|skipped|ignored|rejected|invalid|fail(ed)?)$/i.test(st)))
       return { ok: false, reason: String(j.message || j.error || "Máy chủ không ghi điểm (không tìm thấy học sinh trong bảng)"), maybeWritten: false };
-    return { ok: true };
+    /* queued = máy chủ đã ghi bài vào sổ nhận (_INBOX) rồi mới trả lời -> không cần hỏi lại */
+    return { ok: true, queued: !!(j && j.queued === true) };
   } catch (e) {}
   if (/completed but did not return anything/i.test(text)) return { ok: true };
   if (/too many times|limit exceeded|exception|typeerror|referenceerror|script function not found|unable to open the file|lỗi|sign in|accounts\.google|page not found|not found|exceeded maximum execution time|server error occurred|timed out|authorization required|access denied|you need access|error 4\d\d|error 5\d\d|lock timeout|could not obtain lock|không tìm thấy|chưa ghi|thất bại/i.test(text))
@@ -3303,7 +3304,7 @@ async function rsDeliver(item, isManual) {
     rsShow("sending", "Bài đang nộp... vui lòng chờ", item);
     if (!isManual) await rsSleep(Math.random() * RESULT_SEND.firstJitterMs);
     let r = await rsPostOnce(item);
-    if (r.ok) r = await rsVerifyWritten(item, r);
+    if (r.ok && !r.queued) r = await rsVerifyWritten(item, r);
     if (r.ok) {
       item.lastReason = "";
       rsMarkDone(item);

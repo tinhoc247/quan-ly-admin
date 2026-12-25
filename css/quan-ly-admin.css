@@ -308,7 +308,7 @@ body:not(.is-admin) [data-admin] { display: none !important; }
 #loginOverlay:has(.signin){background:#fff !important;backdrop-filter:none;overflow-y:auto;padding:24px 16px;display:flex;align-items:flex-start;justify-content:center}
 #loginOverlay .login-box.signin{margin:auto;width:100%;max-width:560px;padding:0;background:transparent;border:0 !important;border-radius:0 !important;box-shadow:none !important;overflow:visible;max-height:none;color:#1a1a1a;text-align:center}
 #loginOverlay .signin .login-head{display:block;margin:0 0 44px}
-#loginOverlay .signin .login-head h2{font-family:"Source Serif 4",Georgia,"Times New Roman",serif;font-size:40px;font-weight:600;line-height:1.2;color:#1a1a1a;background:none;-webkit-text-fill-color:currentColor}
+#loginOverlay .signin .login-head h2{font-family:"Be Vietnam Pro",system-ui,"Segoe UI",Arial,sans-serif;font-size:40px;font-weight:600;line-height:1.2;color:#1a1a1a;background:none;-webkit-text-fill-color:currentColor}
 #loginOverlay .signin form{display:flex;flex-direction:column;gap:14px;margin:0;padding:36px;background:#fff;border:1px solid #ececec;border-radius:36px;box-shadow:0 8px 40px rgba(0,0,0,.05)}
 #loginOverlay .signin input{width:100%;box-sizing:border-box;height:52px;margin:0;padding:0 20px;border:1px solid transparent !important;border-radius:12px !important;background:#f2f2f2 !important;color:#1a1a1a;font-size:16px;box-shadow:none}
 #loginOverlay .signin input:focus{outline:0;background:#fff !important;border-color:#1a1a1a !important}
