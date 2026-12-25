@@ -38,7 +38,7 @@ function view(v) {
   const h = document.querySelector(".login-head h2");
   if (h) h.textContent = title;
   $("fbHint").innerHTML = hint;
-  $("fbHint").style.display = hint ? "" : "none";
+  $("fbHint").style.display = hint ? "block" : "none"; // nằm trong icon i ở chân trang
   $("fbGoogle").querySelector("span").textContent = (v === "register" ? "Đăng ký" : "Đăng nhập") + " bằng Google";
   $("fbPass").autocomplete = v === "register" ? "new-password" : "current-password";
   const reg = $("fbRegister");

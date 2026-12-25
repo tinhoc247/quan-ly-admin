@@ -1,8 +1,7 @@
 <!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><title>Quản Lý Ngân Hàng Câu Hỏi — Ôn Luyện &amp; Kiểm Tra</title>
 
 <link rel="stylesheet" href="css/quan-ly-admin.css?v=1.14">
-</head><body class="admin-locked"><div id="loginOverlay" class="login-overlay"><div class="login-box signin"><div class="login-head"><h2>Đăng nhập</h2><span class="login-ver" id="loginVer"></span></div><form id="fbForm" novalidate>
-<p id="fbHint" class="login-hint"></p>
+</head><body class="admin-locked"><div id="loginOverlay" class="login-overlay"><div class="login-box signin"><div class="login-head"><h2 style="font-size:22px">Đăng nhập</h2><span class="login-ver" id="loginVer"></span></div><p style="margin:-18px 0 20px;text-align:center;font-size:22px;font-weight:600;color:#555">Hệ thống tạo bài Ôn tập / Kiểm tra</p><form id="fbForm" novalidate>
 <input type="text" id="fbName" placeholder="Họ và tên" style="display:none">
 <input type="text" id="fbLink" placeholder="Link app của bạn (.../exec), nếu có" style="display:none">
 <button type="button" id="fbGoogle" class="btn btn-google"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg><span>Đăng nhập bằng Google</span></button>
@@ -15,7 +14,7 @@
 <button type="button" id="fbRegister" class="login-link">Chưa có tài khoản? <b>Đăng ký mới</b></button>
 <button type="button" id="fbBack" class="login-link">← Quay lại đăng nhập</button>
 <button type="button" id="loginExitBtn" class="login-link login-exit">Thoát</button>
-</form><div class="login-foot"><span class="login-tip" tabindex="0" role="button" aria-label="Hướng dẫn đăng nhập" aria-describedby="loginTipText">i<span class="login-tip-text" id="loginTipText" role="tooltip">Đăng nhập bằng <b>cùng tài khoản</b> với web Quản lý học tập. Tài khoản mới cần được quản trị duyệt ở web đó. Đã có tài khoản thì chỉ cần đăng nhập, không đăng ký lại.</span></span></div></div></div><div class="shell" id="shell">
+</form><div class="login-foot"><span class="login-tip" tabindex="0" role="button" aria-label="Hướng dẫn đăng nhập" aria-describedby="loginTipText">i<span class="login-tip-text" id="loginTipText" role="tooltip">Đăng nhập bằng <b>cùng tài khoản</b> với web Quản lý học tập. Tài khoản mới cần được quản trị duyệt ở web đó. Đã có tài khoản thì chỉ cần đăng nhập, không đăng ký lại.<span id="fbHint" style="display:none;margin-top:8px"></span></span></span></div></div></div><div class="shell" id="shell">
 <div class="shell-topbar"><button type="button" id="shellMenuBtn" aria-label="Mở menu">☰</button><span>IC3 · Tạo bài</span></div>
 <div class="shell-backdrop" id="shellBackdrop"></div>
 <aside class="shell-sidebar" id="shellSidebar">
@@ -138,6 +137,6 @@
 
 
 
-<script src="js/version.js?v=1.17" data-page="heThong"></script>
-<script src="js/quan-ly-admin.js?v=1.17"></script>
-<script type="module" src="js/fb-login.js?v=1.17"></script><script src="js/noel.js?v=1"></script></body></html>
+<script src="js/version.js?v=1.21" data-page="heThong"></script>
+<script src="js/quan-ly-admin.js?v=1.21"></script>
+<script type="module" src="js/fb-login.js?v=1.21"></script><script src="js/noel.js?v=1"></script></body></html>
