@@ -652,7 +652,11 @@ function appLinks() {
   SHEET_APP_LINKS.forEach((l) => add(l, false));
   readStore(appLinkKey("links"), []).forEach((l) => add(l, true));
   const names = readStore(appLinkKey("names"), {});
-  return Array.from(map.values()).map((l, i) => ({ ...l, name: names[l.url] || l.name || "Link " + (i + 1) }));
+  const edits = readStore(appLinkKey("edits"), {}); // link gốc -> link đã sửa trên máy này
+  return Array.from(map.values()).map((l, i) => {
+    const url = edits[l.url] || l.url;
+    return { ...l, url, source: l.url, name: names[url] || l.name || "Link " + (i + 1) };
+  });
 }
 function activeAppLink() {
   const list = appLinks();
@@ -665,6 +669,39 @@ function setAppLinkName(url, name) {
   if (name) names[url] = name;
   else delete names[url];
   return writeStore(appLinkKey("names"), names);
+}
+// Sửa địa chỉ 1 link. Link của tài khoản: chỉ ghi đè trên trình duyệt này, để trống = về link gốc.
+function setAppLinkUrl(link, value) {
+  const url = value || (link.local ? "" : link.source);
+  const fail = (msg) => {
+    renderAppLinks(); // trả ô nhập về link đang dùng
+    setLog("appLinkLog", "err", msg);
+  };
+  if ((url.match(APP_LINK_RE) || [])[0] !== url || !url)
+    return fail("Link phải có dạng https://script.google.com/macros/s/.../exec");
+  if (url === link.url) return renderAppLinks();
+  if (appLinks().some((l) => l.source !== link.source && (l.url === url || l.source === url)))
+    return fail("Link này đã có trong danh sách.");
+  const wasActive = (activeAppLink() || {}).url === link.url;
+  let saved;
+  if (link.local) {
+    saved = writeStore(appLinkKey("links"), readStore(appLinkKey("links"), []).map((l) => (l.url === link.url ? { ...l, url } : l)));
+  } else {
+    const edits = readStore(appLinkKey("edits"), {});
+    if (url === link.source) delete edits[link.source];
+    else edits[link.source] = url;
+    saved = writeStore(appLinkKey("edits"), edits);
+  }
+  if (!saved) return fail("Trình duyệt không cho lưu (bộ nhớ đầy hoặc bị chặn).");
+  const names = readStore(appLinkKey("names"), {});
+  if (names[link.url]) {
+    names[url] = names[link.url];
+    delete names[link.url];
+    writeStore(appLinkKey("names"), names);
+  }
+  if (wasActive) writeStore(appLinkKey("active"), url);
+  renderAppLinks();
+  setLog("appLinkLog", "ok", url === link.source && !link.local ? "Đã khôi phục link gốc." : "Đã lưu link mới. Bấm Kiểm tra link để thử.");
 }
 function renderAppLinkNames() {
   const box = document.getElementById("appLinkNames");
@@ -685,10 +722,13 @@ function renderAppLinkNames() {
       renderAppLinks();
       setLog("appLinkLog", "ok", "Đã lưu tên trường.");
     });
-    const url = document.createElement("span");
-    url.className = "hint";
-    url.style.cssText = "margin:0;flex:1;min-width:200px;word-break:break-all";
-    url.textContent = l.url;
+    const url = document.createElement("input");
+    url.type = "url";
+    url.value = l.url;
+    url.title = l.local ? "" : "Để trống rồi bấm Enter để khôi phục link gốc";
+    url.setAttribute("aria-label", "Địa chỉ link của " + l.name);
+    url.style.cssText = "flex:1;min-width:200px;padding:8px 10px;border:1px solid var(--border);border-radius:8px";
+    url.addEventListener("change", () => setAppLinkUrl(l, url.value.trim()));
     row.append(input, url);
     box.append(row);
   });

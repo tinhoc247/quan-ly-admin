@@ -9,7 +9,7 @@
  *  - Trong bài làm: không hiển thị số phiên bản.
  */
 window.IC3_VERSION = {
-  heThong: "1.14",  // Hệ thống: quan-ly-admin.html (+ shell.js, Functions)
+  heThong: "1.15",  // Hệ thống: quan-ly-admin.html (+ shell.js, Functions)
   onTap:   "1.4",  // Ôn tập:   quiz.html / bài ôn luyện học sinh
   kiemTra: "1.4"   // Kiểm tra: bai-kiem-tra.html / bài kiểm tra học sinh
 };
