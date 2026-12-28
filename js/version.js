@@ -9,9 +9,9 @@
  *  - Trong bài làm: không hiển thị số phiên bản.
  */
 window.IC3_VERSION = {
-  heThong: "1.31",  // Hệ thống: quan-ly-admin.html (+ shell.js, Functions)
-  onTap:   "1.7",  // Ôn tập:   quiz.html / bài ôn luyện học sinh
-  kiemTra: "1.7"   // Kiểm tra: bai-kiem-tra.html / bài kiểm tra học sinh
+  heThong: "1.32",  // Hệ thống: quan-ly-admin.html (+ shell.js, Functions)
+  onTap:   "1.8",  // Ôn tập:   quiz.html / bài ôn luyện học sinh
+  kiemTra: "1.8"   // Kiểm tra: bai-kiem-tra.html / bài kiểm tra học sinh
 };
 (function () {
   var LABEL = { heThong: "Hệ thống", onTap: "Ôn tập", kiemTra: "Kiểm tra" };
@@ -64,16 +64,6 @@ window.IC3_VERSION = {
   function startScreenBadge() {
     var sc = document.getElementById("startScreen"); // trang "Thông tin của bạn" (trước khi làm bài)
     if (!sc || sc.querySelector(".ic3v-start")) return;
-    var head = sc.querySelector(".start-head");
-    if (head) {
-      if (!head.querySelector(".ic3v-start-num")) {
-        var n = document.createElement("span");
-        n.className = "ic3v-start-num";
-        n.textContent = "v" + ver;
-        head.appendChild(n);
-      }
-      return;
-    }
     var el = document.createElement("div");
     el.className = "ic3v-start";
     el.setAttribute("role", "note");
@@ -85,7 +75,7 @@ window.IC3_VERSION = {
     b.textContent = "v" + ver;
     el.appendChild(a);
     el.appendChild(b);
-    sc.appendChild(el);
+    (sc.querySelector(".start-body") || sc).appendChild(el);
   }
   function studentBadge() {
     startScreenBadge(); // chỉ hiện ở trang thông tin, không hiện trong bài làm

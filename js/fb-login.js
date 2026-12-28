@@ -168,7 +168,7 @@ if ($("fbForm")) {
   $("fbForm").addEventListener("submit", (ev) => ev.preventDefault());
   say("⏳ Đang tải hệ thống đăng nhập...", true);
   try {
-    fb = await import("./fb.js?v=1.31");
+    fb = await import("./fb.js?v=1.32");
     if (!fb.ready) throw new Error("Chưa cấu hình Firebase");
     say("");
     $("fbForm").addEventListener("submit", () => (profileCred ? guard(finish) : run(screen === "register" ? "register" : "login")));
