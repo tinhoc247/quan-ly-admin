@@ -9,9 +9,9 @@
  *  - Trong bài làm: không hiển thị số phiên bản.
  */
 window.IC3_VERSION = {
-  heThong: "1.32",  // Hệ thống: quan-ly-admin.html (+ shell.js, Functions)
-  onTap:   "1.8",  // Ôn tập:   quiz.html / bài ôn luyện học sinh
-  kiemTra: "1.8"   // Kiểm tra: bai-kiem-tra.html / bài kiểm tra học sinh
+  heThong: "1.33",  // Hệ thống: quan-ly-admin.html (+ shell.js, Functions)
+  onTap:   "1.9",  // Ôn tập:   quiz.html / bài ôn luyện học sinh
+  kiemTra: "1.9"   // Kiểm tra: bai-kiem-tra.html / bài kiểm tra học sinh
 };
 (function () {
   var LABEL = { heThong: "Hệ thống", onTap: "Ôn tập", kiemTra: "Kiểm tra" };

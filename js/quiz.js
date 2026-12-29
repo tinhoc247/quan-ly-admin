@@ -3345,7 +3345,8 @@ async function rsPostOnce(item) {
   }, RESULT_SEND.attemptTimeoutMs);
   try {
     const body = new URLSearchParams();
-    Object.keys(item.payload).forEach((k) => body.append(k, String(item.payload[k])));
+    /* "sid" và "c" là tên Google Apps Script dành riêng: gửi kèm sẽ bị từ chối (400). Lọc cả bài chờ cũ. */
+    Object.keys(item.payload).forEach((k) => { if (k !== "sid" && k !== "c") body.append(k, String(item.payload[k])); });
     const res = await fetch(item.url, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
@@ -3664,7 +3665,7 @@ function sendResultToClassSheet(
     startTime: quizStartTime ? formatStartTime(quizStartTime) : "",
   };
   const subId = rsNewId();
-  if (RESULT_SEND.sendSubmissionId) { payload.submissionId = subId; payload.sid = subId; }
+  if (RESULT_SEND.sendSubmissionId) { payload.submissionId = subId; }
   const item = { id: subId, url: CLASS_SHEET_CONFIG.webAppUrl, payload: payload, ts: Date.now() };
   rsCurrentId = subId;
   rsCurrentItem = item;

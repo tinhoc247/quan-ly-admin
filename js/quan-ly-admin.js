@@ -2911,7 +2911,7 @@ async function fetchTemplateSource(mode) {
   // Bài học sinh được xuất ra file HTML độc lập -> nhúng thẳng nội dung js/version.js
   // (cùng một mã với trang web, nên huy hiệu phiên bản luôn giống nhau) thay cho thẻ
   // <script src="js/version.js">.
-  const verTag = /<script src="js\/version\.js" data-page="(\w+)"><\/script>\n?/;
+  const verTag = /<script src="js\/version\.js(?:\?[^"]*)?" data-page="(\w+)"><\/script>\n?/;
   const verMatch = html.match(verTag);
   let verInline = "";
   if (verMatch) {
