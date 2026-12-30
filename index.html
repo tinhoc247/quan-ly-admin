@@ -46,7 +46,7 @@
         🧩 Bài ÔN LUYỆN
       </label><label style="display:flex;align-items:center;gap:7px;font-size:14px;font-weight:600;cursor:pointer;"><input type="radio" name="createType" id="createTypeKiemtra" value="kiemtra">
         📝 Bài KIỂM TRA
-      </label></div><div id="examDurationRow" style="display:none;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;"><label for="examDurationInput" style="font-size:13.5px;color:var(--text-mute);">⏱️ Thời gian làm bài (phút):</label><input type="number" id="examDurationInput" min="1" value="50"
+      </label></div><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;"><label for="passScoreInput" style="font-size:13.5px;color:var(--text-mute);">🎯 Điểm đạt:</label><input type="number" id="passScoreInput" min="700" max="1000" step="50" value="700" style="width:120px;padding:9px 10px;border:1px solid var(--border);border-radius:8px;font-size:14px;"><span class="hint" style="margin:0;">Từ 700 đến 1000 (mặc định 700), áp dụng cho cả bài ôn luyện và kiểm tra.</span></div><div id="examDurationRow" style="display:none;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;"><label for="examDurationInput" style="font-size:13.5px;color:var(--text-mute);">⏱️ Thời gian làm bài (phút):</label><input type="number" id="examDurationInput" min="1" value="50"
         style="width:120px;padding:9px 10px;border:1px solid var(--border);border-radius:8px;font-size:14px;"><span class="hint" style="margin:0;">Chỉ áp dụng cho bài KIỂM TRA (bài ôn luyện không giới hạn thời gian).</span></div><div id="resultRecipientNotice" style="display:none;"></div><div class="download-row"><button class="btn btn-primary btn-lg" id="downloadBtn">🚀 Tạo bộ đề</button></div><div id="downloadLog" class="log"></div><div class="hint create-history-hint">🔗 Link bài vừa tạo sẽ hiện ở mục <button type="button" class="admin-link" data-goto="pageHistory">🕘 Lịch sử tạo bài</button>.</div><div class="hint">
       Bài ôn luyện: không giới hạn thời gian, cho xem đáp án ngay. Bài kiểm tra: có đồng hồ đếm giờ,
       tính điểm.
@@ -137,6 +137,6 @@
 
 
 
-<script src="js/version.js?v=1.33" data-page="heThong"></script>
-<script src="js/quan-ly-admin.js?v=1.33"></script>
+<script src="js/version.js?v=1.34" data-page="heThong"></script>
+<script src="js/quan-ly-admin.js?v=1.34"></script>
 <script type="module" src="js/fb-login.js?v=1.32"></script><script src="js/noel.js?v=1"></script></body></html>

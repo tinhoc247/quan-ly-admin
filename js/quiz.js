@@ -1198,7 +1198,7 @@ function computeQuestionPoints(q, pointsPerQuestion) {
   }
   return computeCorrect(q) ? pointsPerQuestion : 0;
 }
-const PASS_THRESHOLD_POINTS = 800;
+const PASS_THRESHOLD_POINTS = 700;
 function getResultTier(points, hasXepLoai) {
   const passed = points >= PASS_THRESHOLD_POINTS;
   if (!passed) {

@@ -2933,6 +2933,13 @@ async function fetchTemplateSource(mode) {
     .replace(linkTag, () => `<style>\n${css}\n</style>`)
     .replace(scriptTag, () => `<script>\n${js}\n</script>`);
 }
+function getPassScore() {
+  const el = document.getElementById("passScoreInput");
+  const n = el ? parseInt(el.value, 10) : NaN;
+  const score = Number.isFinite(n) ? Math.min(1000, Math.max(700, n)) : 700;
+  if (el) el.value = score;
+  return score;
+}
 function getCustomTopicLabel() {
   const el = document.getElementById("customTopicLabelInput");
   return el ? el.value.trim() : "";
@@ -2953,6 +2960,9 @@ async function buildStudentHtml(mode, quizForSet, setIndex, setTotal) {
       subjectLabel(ACTIVE_SUBJECT),
       topicLabel,
       examDurationMinutes,
+    ).replace(
+      /const\s+PASS_THRESHOLD_POINTS\s*=\s*\d+;/,
+      "const PASS_THRESHOLD_POINTS = " + getPassScore() + ";",
     ),
   );
 }
