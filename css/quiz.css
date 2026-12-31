@@ -495,3 +495,30 @@ html body #startScreen .start-body .select-input:focus,html body #startScreen .s
 html body #startScreen .start-body .btn-primary{height:60px;font-size:20px;border:0;border-radius:18px!important;background:linear-gradient(90deg,#3f86ff,#6a5cff)!important;color:#fff!important}
 #startScreen.signin-info .noel-hat{display:none}
 @media (max-width:600px){#startScreen .start-banner{height:96px}#startScreen .start-emblem{width:84px;height:84px;margin-top:-44px;font-size:42px}html body #startScreen .start-body{padding:6px 18px 22px}html body #startScreen .start-body h2{font-size:25px}}
+
+/* ===== Trang thông tin vừa một màn hình, không cuộn ===== */
+html body.pre-start{min-height:0!important;height:100vh;height:100dvh;overflow:hidden;padding-top:0!important;padding-bottom:0!important}
+html body.pre-start .app{min-height:0!important;margin-top:0!important;margin-bottom:0!important;padding-top:10px!important;padding-bottom:0!important}
+html body.pre-start .header{margin-bottom:12px!important}
+html body #startScreen.signin-info{margin-top:0!important;margin-bottom:0!important}
+#startScreen .start-banner{border-radius:25px 25px 0 0;height:clamp(44px,11vh,130px)}
+#startScreen .start-emblem{width:clamp(56px,10vh,104px);height:clamp(56px,10vh,104px);margin-top:calc(clamp(56px,10vh,104px) / -2);font-size:clamp(28px,5.4vh,54px)}
+html body #startScreen .start-body{padding-top:4px;padding-bottom:clamp(10px,2.4vh,30px)}
+html body #startScreen .start-body h2{font-size:clamp(21px,3.4vh,31px);margin:4px 0 0}
+html body #startScreen .start-body p.desc{margin:0 0 clamp(6px,1.8vh,22px);font-size:clamp(13px,1.8vh,16px)}
+html body #startScreen .start-body .form-group{margin-bottom:clamp(6px,1.4vh,16px)}
+html body #startScreen .start-body label{margin-bottom:clamp(2px,.6vh,7px)}
+html body #startScreen .start-body .select-input,html body #startScreen .start-body input[type=text]{height:clamp(40px,6vh,54px);font-size:clamp(16px,2.2vh,19px);margin-top:0!important}
+#startScreen .si-manual{margin:0 auto clamp(6px,1.4vh,18px);padding:clamp(5px,.9vh,9px) 20px}
+html body #startScreen .start-body .btn-primary{height:clamp(44px,6.8vh,60px);padding:0!important;font-size:clamp(16px,2.3vh,20px)}
+html body #startScreen .ic3v-start{margin-top:clamp(5px,1.2vh,16px);padding-top:clamp(4px,1vh,12px)}
+#startScreen .si-tip{margin:0 0 4px;font-size:12.5px}
+/* màn hình thấp (điện thoại xoay ngang): ẩn dải màu, chia 2 cột */
+@media (max-height:560px) and (min-width:640px){
+  html body.pre-start .header{padding-top:8px!important;padding-bottom:8px!important}
+  html body.pre-start .header-icon img{width:36px;height:36px}
+  #startScreen .start-banner,#startScreen .start-emblem,#startScreen .start-body p.desc{display:none!important}
+  html body #startScreen .start-body{display:grid;grid-template-columns:1fr 1fr;column-gap:16px;align-content:start;padding-top:8px}
+  #startScreen .start-body>*{grid-column:1/-1}
+  #startScreen .start-body>.form-group{grid-column:auto}
+}

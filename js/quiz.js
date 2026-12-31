@@ -886,6 +886,56 @@ initStartScreen();
   toggle.onclick = () => { manual = !manual; render(); };
   render();
 })();
+
+/* Thu nhỏ vừa đủ để trang thông tin nằm gọn trong màn hình (mọi thiết bị) */
+(function fitStartScreen() {
+  const card = document.getElementById("startScreen");
+  const header = document.querySelector(".header");
+  if (!card) return;
+  const parts = [header, card].filter(Boolean);
+  let lastW = 0, queued = false;
+  function fit() {
+    queued = false;
+    parts.forEach((el) => { el.style.zoom = ""; });
+    if (!document.body.classList.contains("pre-start") || !card.offsetHeight) return;
+    lastW = window.innerWidth;
+    for (let i = 0, z = 1; i < 4; i++) {
+      const need = card.getBoundingClientRect().bottom + window.scrollY + 14;
+      if (need <= window.innerHeight) break;
+      z = Math.max(0.55, z * (window.innerHeight / need) - 0.005);
+      parts.forEach((el) => { el.style.zoom = z; });
+    }
+    // màn hình quá nhỏ: đã thu hết mức mà vẫn thiếu thì cho cuộn để không mất nút
+    const over = card.getBoundingClientRect().bottom > window.innerHeight;
+    document.body.style.overflow = over ? "auto" : "";
+    document.body.style.height = over ? "auto" : "";
+  }
+  function queue() {
+    if (!queued) { queued = true; requestAnimationFrame(fit); }
+  }
+  window.addEventListener("resize", () => {
+    // bàn phím ảo bật lên chỉ đổi chiều cao: giữ nguyên cỡ để ô đang nhập không nhảy
+    const typing = document.activeElement && document.activeElement.tagName === "INPUT";
+    if (typing && window.innerWidth === lastW) {
+      document.body.style.overflow = "auto";
+      return;
+    }
+    queue();
+  });
+  card.addEventListener("click", queue);
+  card.addEventListener("change", queue);
+  card.addEventListener("focusout", queue);
+  new MutationObserver(() => {
+    if (!document.body.classList.contains("pre-start")) {
+      document.body.style.overflow = document.body.style.height = "";
+    }
+    queue();
+  }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  if (document.fonts) document.fonts.ready.then(queue);
+  window.addEventListener("load", queue);
+  setTimeout(queue, 400);
+  queue();
+})();
 let current = 0;
 const state = {};
 let quizStartTime = null;
