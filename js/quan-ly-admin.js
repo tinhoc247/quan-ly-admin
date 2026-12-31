@@ -949,59 +949,6 @@ function syncActiveWebAppUrl() {
     WEB_APP_URL = found.url || DEFAULT_WEB_APP_URL;
   } else WEB_APP_URL = DEFAULT_WEB_APP_URL;
 }
-function fetchEmailSheetJSONP_LEGACY() {
-  return new Promise((resolve, reject) => {
-    const cbName =
-      "__emailSheetCb_" + Date.now() + "_" + Math.floor(Math.random() * 1e6);
-    const scriptEl = document.createElement("script");
-    const timeoutId = setTimeout(() => {
-      cleanup();
-      reject(new Error("Hết thời gian chờ Google Sheet phản hồi"));
-    }, 1e4);
-    function cleanup() {
-      clearTimeout(timeoutId);
-      delete window[cbName];
-      if (scriptEl.parentNode) scriptEl.parentNode.removeChild(scriptEl);
-    }
-    window[cbName] = function (json) {
-      cleanup();
-      try {
-        const rows = (json && json.table && json.table.rows) || [];
-        const parsed = rows
-          .map((r) => {
-            const cells = (r && r.c) || [];
-            const ten =
-              cells[0] && cells[0].v != null ? String(cells[0].v).trim() : "";
-            const email =
-              cells[1] && cells[1].v != null ? String(cells[1].v).trim() : "";
-            const link =
-              cells[2] && cells[2].v != null ? String(cells[2].v).trim() : "";
-            const label =
-              ten && email ? ten + " - " + email : ten || email || "Không tên";
-            return { id: email || link, label: label, url: link };
-          })
-          .filter((e) => e.url && e.id);
-        resolve(parsed);
-      } catch (err) {
-        reject(err);
-      }
-    };
-    scriptEl.onerror = () => {
-      cleanup();
-      reject(new Error("Không tải được script từ Google Sheet"));
-    };
-    scriptEl.src =
-      "https://docs.google.com/spreadsheets/d/" +
-      EMAIL_SHEET_ID +
-      "/gviz/tq?sheet=" +
-      encodeURIComponent(EMAIL_SHEET_TAB) +
-      "&tqx=out:json;responseHandler:" +
-      cbName +
-      "&_=" +
-      Date.now();
-    document.body.appendChild(scriptEl);
-  });
-}
 async function loadEmailListFromApi() {
   try {
     const rows = await adminLoad("emails");
@@ -2771,9 +2718,6 @@ function renderQuestionImageList() {
         };
       });
     }
-}
-function buildQuestionImagesPayload() {
-  return QUESTION_IMAGES.map((img) => ({ path: img.path, base64: img.base64 }));
 }
 async function deployToNetlify(htmlContent, fileName) {
   if (!ACTIVE_HOST_IS_CONFIGURED)

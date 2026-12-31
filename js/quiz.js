@@ -829,6 +829,63 @@ function enterQuizAfterLock() {
 }
 let pendingStudentInfo = null;
 initStartScreen();
+
+/* Trang thông tin: nút (i) và nút nhập tay trường/lớp/học sinh */
+(function setupStartExtras() {
+  const $ = (id) => document.getElementById(id);
+  const card = $("startScreen"), school = $("inpSchool"), cls = $("inpClass"),
+    name = $("inpName"), btn = $("startBtn");
+  if (!card || !btn) return;
+  const schoolOther = $("inpSchoolOther"), clsFree = $("inpClassFree"),
+    nameFree = $("inpNameFree"), err = $("formError");
+  [[cls, "Chọn trường trước. Không thấy lớp của bạn thì chọn “Lớp khác (nhập tay)”."],
+   [name, "Chọn lớp trước. Không thấy tên của bạn thì nhập: ID - Họ và tên."]].forEach(([field, text]) => {
+    const label = field.parentNode.querySelector("label");
+    const b = document.createElement("button"), tip = document.createElement("p");
+    b.type = "button"; b.className = "si-info"; b.textContent = "i";
+    b.setAttribute("aria-label", "Hướng dẫn");
+    tip.className = "si-tip"; tip.textContent = text; tip.hidden = true;
+    b.onclick = () => { tip.hidden = !tip.hidden; };
+    label.appendChild(b); label.after(tip);
+  });
+  // Không có danh sách học sinh thì lớp/tên vốn đã là ô nhập tay
+  if (!CLASS_LIST.length) return;
+
+  const toggle = document.createElement("button");
+  toggle.type = "button"; toggle.className = "si-manual";
+  btn.before(toggle);
+  const rosterStart = btn.onclick;
+  let manual = false, saved = [];
+  const manualStart = () => {
+    const s = schoolOther.value.trim();
+    const res = s && clsFree.value.trim()
+      ? readManualStudent(s, MANUAL_VALUE, clsFree.value, nameFree.value)
+      : { error: "Vui lòng nhập đầy đủ Trường, Lớp và ID - Họ và tên." };
+    if (res.error) {
+      err.textContent = res.error; err.style.display = "block";
+      return;
+    }
+    err.style.display = "none";
+    pendingStudentInfo = res.info;
+    $("welcomeSub").textContent = `Lớp ${res.info.class} - ${res.info.school}`;
+    $("welcomeModal").style.display = "flex";
+    fitLineWithName($("welcomeTitle"), (n) => `Chào bạn, ${n}!`, res.info.name, 22, 14);
+  };
+  function render() {
+    const fields = [school, cls, name, schoolOther, clsFree, nameFree];
+    if (manual) {
+      saved = fields.map((el) => el.style.display);
+      fields.forEach((el, i) => { el.style.display = i < 3 ? "none" : "block"; });
+    } else if (saved.length) {
+      fields.forEach((el, i) => { el.style.display = saved[i]; });
+    }
+    err.style.display = "none";
+    toggle.textContent = manual ? "📋 Chọn từ danh sách" : "✍️ Nhập tay tên trường & học sinh";
+    btn.onclick = manual ? manualStart : rosterStart;
+  }
+  toggle.onclick = () => { manual = !manual; render(); };
+  render();
+})();
 let current = 0;
 const state = {};
 let quizStartTime = null;
@@ -1060,19 +1117,21 @@ DOM.totalQCount.textContent = QUIZ.length;
 (function updateHeaderTitleFromSelection() {
   const titleEl = document.querySelector(".header-title");
   if (!titleEl) return;
-  const typeLabel = QUIZ_MODE === "kiemtra" ? "Bài kiểm tra" : "Bài ôn luyện";
+  const typeLabel = QUIZ_MODE === "kiemtra" ? "Kiểm tra" : "Ôn tập";
   const levelLabel =
     typeof QUIZ_LEVEL_LABEL === "string" && QUIZ_LEVEL_LABEL.trim()
       ? QUIZ_LEVEL_LABEL.trim()
       : "";
-  titleEl.textContent = levelLabel ? `${typeLabel} · ${levelLabel}` : typeLabel;
+  const setNo = (typeof QUIZ_TOPIC_LABEL === "string" && /\((T\d+)\)\s*$/.exec(QUIZ_TOPIC_LABEL)) || [];
+  titleEl.textContent = [typeLabel, levelLabel, setNo[1]].filter(Boolean).join(" · ");
   const topicTextEl = document.getElementById("headerTopicText");
   if (topicTextEl) {
     const topicLabel =
       typeof QUIZ_TOPIC_LABEL === "string" && QUIZ_TOPIC_LABEL.trim()
         ? QUIZ_TOPIC_LABEL.trim()
         : "";
-    topicTextEl.textContent = topicLabel ? topicLabel + " · " : "";
+    const topics = topicLabel.replace(/\s*\(T\d+\)$/, "");
+    topicTextEl.textContent = topics ? topics + " · " : "";
   }
   const durationTextEl = document.getElementById("examDurationText");
   if (durationTextEl) {
